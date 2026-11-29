@@ -38,7 +38,7 @@ add_library(vulchovy STATIC
     src/gfx/opengl/pipeline_state.cpp
     src/gfx/opengl/sampler.cpp
     src/render/camera.cpp
-    src/render/opengl/renderer.cpp
+    src/render/opengl/opengl_renderer.cpp
     src/render/renderer.cpp
     src/render/opengl/pipeline/forward_pass.cpp
     src/render/opengl/pipeline/pass.cpp
