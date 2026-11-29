@@ -3,7 +3,7 @@
 #include "sampler.h"
 #include <cstdint>
 
-namespace vulcal::gfx {
+namespace vulchovy::gfx {
 
 class Texture {
 public:

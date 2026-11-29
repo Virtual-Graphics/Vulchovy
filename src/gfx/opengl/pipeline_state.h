@@ -3,7 +3,7 @@
 #include <glad/glad.h>
 #include <glm/glm.hpp>
 
-namespace vulcal::gfx {
+namespace vulchovy::gfx {
 
 class PipelineState {
 public:
@@ -81,4 +81,4 @@ private:
     Spec spec_;
 };
 
-} // namespace vulcal::gfx
+} // namespace vulchovy::gfx

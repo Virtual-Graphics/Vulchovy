@@ -4,7 +4,7 @@
 #include <initializer_list>
 #include <vector>
 
-namespace vulcal::gfx {
+namespace vulchovy::gfx {
 
 struct VertexAttribute {
     std::uint32_t location;

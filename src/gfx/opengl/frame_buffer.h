@@ -7,7 +7,7 @@
 #include <glm/gtc/type_ptr.hpp>
 #include <vector>
 
-namespace vulcal::gfx {
+namespace vulchovy::gfx {
 
 class FrameBuffer : public Object {
 public:
@@ -88,4 +88,4 @@ public:
     }
 };
 
-} // namespace vulcal::gfx
+} // namespace vulchovy::gfx

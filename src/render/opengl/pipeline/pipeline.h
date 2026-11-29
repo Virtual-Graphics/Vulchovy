@@ -3,11 +3,11 @@
 #include <memory>
 #include <vector>
 
-namespace vulcal::gfx {
+namespace vulchovy::gfx {
 class OpenGLRenderTarget;
-} // namespace vulcal::gfx
+} // namespace vulchovy::gfx
 
-namespace vulcal::render {
+namespace vulchovy::render {
 
 struct RenderData;
 
@@ -23,4 +23,4 @@ private:
     std::vector<std::unique_ptr<Pass>> passes_;
 };
 
-} // namespace vulcal::render
+} // namespace vulchovy::render

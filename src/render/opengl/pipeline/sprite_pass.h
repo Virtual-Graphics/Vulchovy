@@ -8,7 +8,7 @@
 
 #include <memory>
 
-namespace vulcal::render {
+namespace vulchovy::render {
 
 class SpritePass : public Pass {
 public:
@@ -29,4 +29,4 @@ private:
     std::unique_ptr<gfx::Texture> white_texture_;
 };
 
-} // namespace vulcal::render
+} // namespace vulchovy::render

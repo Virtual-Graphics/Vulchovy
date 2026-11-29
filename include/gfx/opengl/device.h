@@ -2,7 +2,7 @@
 
 #include "gfx/device.h"
 
-namespace vulcal::gfx::opengl {
+namespace vulchovy::gfx::opengl {
 
 using ProcAddress = void (*)();
 using ProcLoader = ProcAddress (*)(const char*);
@@ -11,4 +11,4 @@ using ProcLoader = ProcAddress (*)(const char*);
 // The current backend supports one active device per process.
 std::unique_ptr<Device> create_device(ProcLoader load_proc, DeviceOptions options = {});
 
-} // namespace vulcal::gfx::opengl
+} // namespace vulchovy::gfx::opengl

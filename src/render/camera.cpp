@@ -2,7 +2,7 @@
 #include <glm/gtc/matrix_transform.hpp>
 
 
-namespace vulcal::render {
+namespace vulchovy::render {
 
 Camera::Camera() = default;
 
@@ -40,4 +40,4 @@ glm::mat4 OrthographicCamera::projection() const {
     return glm::ortho(spec_.left_, spec_.right_, spec_.bottom_, spec_.top_, spec_.near_, spec_.far_);
 }
 
-} // namespace vulcal::render
+} // namespace vulchovy::render

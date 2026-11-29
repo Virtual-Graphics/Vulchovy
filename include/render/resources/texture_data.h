@@ -2,7 +2,7 @@
 #include <cstdint>
 #include <vector>
 
-namespace vulcal::render {
+namespace vulchovy::render {
 
 enum class TextureFormat : std::uint32_t {
     RGBA8 = 1,
@@ -15,4 +15,4 @@ struct TextureData {
     std::vector<std::uint8_t> pixels_;
 };
 
-} // namespace vulcal::render
+} // namespace vulchovy::render

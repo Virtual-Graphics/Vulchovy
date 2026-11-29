@@ -3,7 +3,7 @@
 
 #include "gfx/log.h"
 
-namespace vulcal::gfx {
+namespace vulchovy::gfx {
 
 inline const char* debug_source_str(GLenum source) {
     switch (source) {
@@ -40,19 +40,19 @@ inline void GLAPIENTRY debug_message_callback(GLenum source, GLenum type, GLuint
 
     switch (severity) {
     case GL_DEBUG_SEVERITY_HIGH:
-        ::vulcal::gfx::detail::log(::vulcal::gfx::LogLevel::Error, "[GL] {} | {} | id={} | {}", src, typ, id, message);
+        ::vulchovy::gfx::detail::log(::vulchovy::gfx::LogLevel::Error, "[GL] {} | {} | id={} | {}", src, typ, id, message);
         break;
     case GL_DEBUG_SEVERITY_MEDIUM:
-        ::vulcal::gfx::detail::log(::vulcal::gfx::LogLevel::Warning, "[GL] {} | {} | id={} | {}", src, typ, id, message);
+        ::vulchovy::gfx::detail::log(::vulchovy::gfx::LogLevel::Warning, "[GL] {} | {} | id={} | {}", src, typ, id, message);
         break;
     case GL_DEBUG_SEVERITY_LOW:
-        ::vulcal::gfx::detail::log(::vulcal::gfx::LogLevel::Info, "[GL] {} | {} | id={} | {}", src, typ, id, message);
+        ::vulchovy::gfx::detail::log(::vulchovy::gfx::LogLevel::Info, "[GL] {} | {} | id={} | {}", src, typ, id, message);
         break;
     case GL_DEBUG_SEVERITY_NOTIFICATION:
-        ::vulcal::gfx::detail::log(::vulcal::gfx::LogLevel::Debug, "[GL] {} | {} | id={} | {}", src, typ, id, message);
+        ::vulchovy::gfx::detail::log(::vulchovy::gfx::LogLevel::Debug, "[GL] {} | {} | id={} | {}", src, typ, id, message);
         break;
     default:
-        ::vulcal::gfx::detail::log(::vulcal::gfx::LogLevel::Trace, "[GL] {} | {} | id={} | {}", src, typ, id, message);
+        ::vulchovy::gfx::detail::log(::vulchovy::gfx::LogLevel::Trace, "[GL] {} | {} | id={} | {}", src, typ, id, message);
         break;
     }
 }
@@ -80,4 +80,4 @@ inline void set_object_label(GLenum identifier, GLuint id, const char* label) {
     glObjectLabel(identifier, id, -1, label);
 }
 
-} // namespace vulcal::gfx
+} // namespace vulchovy::gfx

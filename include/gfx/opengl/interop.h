@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <glm/vec4.hpp>
 
-namespace vulcal::gfx {
+namespace vulchovy::gfx {
 class RenderTarget;
 
 namespace opengl {
@@ -16,4 +16,4 @@ void clear_default_framebuffer(const glm::vec4& color);
 void invalidate_pipeline_state();
 
 } // namespace opengl
-} // namespace vulcal::gfx
+} // namespace vulchovy::gfx

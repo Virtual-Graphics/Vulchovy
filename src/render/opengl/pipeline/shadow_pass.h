@@ -3,11 +3,11 @@
 #include <cstdint>
 #include <memory>
 
-namespace vulcal::gfx {
+namespace vulchovy::gfx {
 class OpenGLRenderTarget;
-} // namespace vulcal::gfx
+} // namespace vulchovy::gfx
 
-namespace vulcal::render {
+namespace vulchovy::render {
 
 class ShadowPass : public Pass {
 public:
@@ -28,4 +28,4 @@ private:
     std::uint32_t map_size_ = 0;
 };
 
-} // namespace vulcal::render
+} // namespace vulchovy::render

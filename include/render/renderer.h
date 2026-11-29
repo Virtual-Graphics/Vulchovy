@@ -7,12 +7,12 @@
 #include "render/resources/texture_data.h"
 #include <memory>
 
-namespace vulcal::gfx{
+namespace vulchovy::gfx{
 class Device;
 class RenderTarget;
 }
 
-namespace vulcal::render {
+namespace vulchovy::render {
 namespace detail {
 class RendererBackend;
 }

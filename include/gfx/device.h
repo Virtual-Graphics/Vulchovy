@@ -7,14 +7,14 @@
 #include <memory>
 #include <string_view>
 
-namespace vulcal::render {
+namespace vulchovy::render {
 class Renderer;
 namespace detail {
 class RendererBackend;
 }
 }
 
-namespace vulcal::gfx {
+namespace vulchovy::gfx {
 
 enum class LogLevel { Trace, Debug, Info, Warning, Error };
 
@@ -43,4 +43,4 @@ private:
     virtual std::unique_ptr<render::detail::RendererBackend> create_renderer() = 0;
 };
 
-} // namespace vulcal::gfx
+} // namespace vulchovy::gfx

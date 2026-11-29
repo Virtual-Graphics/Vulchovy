@@ -8,7 +8,7 @@
 #include "render/opengl/pipeline/sprite_pass.h"
 #include "render/render_data.h"
 
-namespace vulcal::render {
+namespace vulchovy::render {
 
 Pipeline::Pipeline() {
     passes_.push_back(std::make_unique<ShadowPass>());
@@ -34,4 +34,4 @@ void Pipeline::render(const RenderData& data, gfx::OpenGLRenderTarget* target,
     }
 }
 
-} // namespace vulcal::render
+} // namespace vulchovy::render

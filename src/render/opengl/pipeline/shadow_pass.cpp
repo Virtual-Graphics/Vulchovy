@@ -9,7 +9,7 @@
 #include "render/shaders/embedded_shaders.h"
 #include <glm/gtc/matrix_transform.hpp>
 
-namespace vulcal::render {
+namespace vulchovy::render {
 namespace {
 
 glm::mat4 light_view_projection(const DirectionalLight& light) {
@@ -65,7 +65,7 @@ void ShadowPass::ensure_target(std::uint32_t map_size) {
 
     target_ = std::make_unique<gfx::OpenGLRenderTarget>(spec);
     gfx::set_object_label(GL_TEXTURE, target_->depth()->image().id(), "shadow map");
-    ::vulcal::gfx::detail::log(::vulcal::gfx::LogLevel::Debug, "Shadow map created: {}x{}", map_size, map_size);
+    ::vulchovy::gfx::detail::log(::vulchovy::gfx::LogLevel::Debug, "Shadow map created: {}x{}", map_size, map_size);
 }
 
 void ShadowPass::prepare(PassContext& ctx) {
@@ -91,4 +91,4 @@ void ShadowPass::draw(PassContext& ctx, const DrawItem& item) {
 
 void ShadowPass::finish(PassContext& ctx) {}
 
-} // namespace vulcal::render
+} // namespace vulchovy::render

@@ -3,7 +3,7 @@
 #include "gfx/opengl/command.h"
 #include "gfx/opengl/gl_render_target.h"
 
-namespace vulcal::gfx::opengl {
+namespace vulchovy::gfx::opengl {
 
 std::uint32_t color_texture_name(const RenderTarget& target) {
     const auto* color = require_opengl_target(target).color();
@@ -26,4 +26,4 @@ void clear_default_framebuffer(const glm::vec4& color) {
 
 void invalidate_pipeline_state() { PipelineState::reset_cache(); }
 
-} // namespace vulcal::gfx::opengl
+} // namespace vulchovy::gfx::opengl

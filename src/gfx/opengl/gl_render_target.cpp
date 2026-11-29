@@ -3,7 +3,7 @@
 #include "gfx/log.h"
 #include <stdexcept>
 
-namespace vulcal::gfx {
+namespace vulchovy::gfx {
 
 namespace {
 
@@ -87,17 +87,17 @@ void OpenGLRenderTarget::create() {
 
     if (!frame_buffer_.complete()) {
         const GLenum status = frame_buffer_.status();
-        ::vulcal::gfx::detail::log(::vulcal::gfx::LogLevel::Error, "OpenGLRenderTarget incomplete: {} ({}x{})", FrameBuffer::status_name(status),
+        ::vulchovy::gfx::detail::log(::vulchovy::gfx::LogLevel::Error, "OpenGLRenderTarget incomplete: {} ({}x{})", FrameBuffer::status_name(status),
                 spec_.width, spec_.height);
         throw std::runtime_error("OpenGLRenderTarget framebuffer incomplete");
     }
 
     if (!created_before_) {
-        ::vulcal::gfx::detail::log(::vulcal::gfx::LogLevel::Info, "OpenGLRenderTarget created: {}x{} (color: {}, depth: {})", spec_.width, spec_.height,
+        ::vulchovy::gfx::detail::log(::vulchovy::gfx::LogLevel::Info, "OpenGLRenderTarget created: {}x{} (color: {}, depth: {})", spec_.width, spec_.height,
                 spec_.color_format ? "on" : "off", spec_.depth_format ? "on" : "off");
         created_before_ = true;
     } else {
-        ::vulcal::gfx::detail::log(::vulcal::gfx::LogLevel::Debug, "OpenGLRenderTarget resized: {}x{}", spec_.width, spec_.height);
+        ::vulchovy::gfx::detail::log(::vulchovy::gfx::LogLevel::Debug, "OpenGLRenderTarget resized: {}x{}", spec_.width, spec_.height);
     }
 }
 
@@ -107,4 +107,4 @@ const OpenGLRenderTarget& require_opengl_target(const RenderTarget& target) {
     return *opengl_target;
 }
 
-} // namespace vulcal::gfx
+} // namespace vulchovy::gfx

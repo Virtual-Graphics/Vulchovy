@@ -5,7 +5,7 @@
 #include <format>
 #include <utility>
 
-namespace vulcal::gfx::detail {
+namespace vulchovy::gfx::detail {
 
 inline thread_local const LogSink* active_log = nullptr;
 
@@ -32,4 +32,4 @@ void log(LogLevel level, std::format_string<Args...> format, Args&&... args) noe
     }
 }
 
-} // namespace vulcal::gfx::detail
+} // namespace vulchovy::gfx::detail

@@ -21,7 +21,7 @@ std::uint64_t next_resource_id() {
     return next.fetch_add(1, std::memory_order_relaxed);
 }
 } // namespace
-namespace vulcal::render::detail {
+namespace vulchovy::render::detail {
 namespace {
 class OpenGLRenderer final : public RendererBackend {
 public:
@@ -47,12 +47,12 @@ private:
 
 OpenGLRenderer::OpenGLRenderer(const gfx::Device& device, const gfx::LogSink& log)
         : device_(device), log_(log) {
-    ::vulcal::gfx::detail::log(::vulcal::gfx::LogLevel::Debug, "Renderer: initialized");
+    ::vulchovy::gfx::detail::log(::vulchovy::gfx::LogLevel::Debug, "Renderer: initialized");
 }
 
 OpenGLRenderer::~OpenGLRenderer() {
     gfx::detail::LogScope log_scope(&log_);
-    ::vulcal::gfx::detail::log(::vulcal::gfx::LogLevel::Debug, "Renderer: shutting down ({} meshes, {} materials, {} textures remaining)", meshes_.size(),
+    ::vulchovy::gfx::detail::log(::vulchovy::gfx::LogLevel::Debug, "Renderer: shutting down ({} meshes, {} materials, {} textures remaining)", meshes_.size(),
                      materials_.size(), textures_.size());
 }
 
@@ -61,24 +61,24 @@ MeshHandle OpenGLRenderer::create_mesh(const MeshData& data) {
     auto mesh = std::make_unique<MeshGPU>(data);
     MeshHandle handle{ next_resource_id() };
     meshes_.emplace(handle.value_, std::move(mesh));
-    ::vulcal::gfx::detail::log(::vulcal::gfx::LogLevel::Debug, "Created mesh {} ({} vertices, {} indices)", handle.value_, data.vertices_.size(), data.indices_.size());
+    ::vulchovy::gfx::detail::log(::vulchovy::gfx::LogLevel::Debug, "Created mesh {} ({} vertices, {} indices)", handle.value_, data.vertices_.size(), data.indices_.size());
     return handle;
 }
 
 void OpenGLRenderer::destroy_mesh(MeshHandle mesh) {
     gfx::detail::LogScope log_scope(&log_);
     if (meshes_.erase(mesh.value_) == 0) {
-        ::vulcal::gfx::detail::log(::vulcal::gfx::LogLevel::Error, "Invalid mesh handle: {}", mesh.value_);
+        ::vulchovy::gfx::detail::log(::vulchovy::gfx::LogLevel::Error, "Invalid mesh handle: {}", mesh.value_);
         throw std::invalid_argument("Invalid mesh handle");
     }
-    ::vulcal::gfx::detail::log(::vulcal::gfx::LogLevel::Debug, "Destroyed mesh {}", mesh.value_);
+    ::vulchovy::gfx::detail::log(::vulchovy::gfx::LogLevel::Debug, "Destroyed mesh {}", mesh.value_);
 }
 
 MaterialHandle OpenGLRenderer::create_material(const Material& material) {
     gfx::detail::LogScope log_scope(&log_);
     MaterialHandle handle{ next_resource_id() };
     materials_.emplace(handle.value_, material);
-    ::vulcal::gfx::detail::log(::vulcal::gfx::LogLevel::Debug, "Created material {}", handle.value_);
+    ::vulchovy::gfx::detail::log(::vulchovy::gfx::LogLevel::Debug, "Created material {}", handle.value_);
     return handle;
 }
 
@@ -86,20 +86,20 @@ void OpenGLRenderer::update_material(MaterialHandle handle, const Material& mate
     gfx::detail::LogScope log_scope(&log_);
     auto it = materials_.find(handle.value_);
     if (it == materials_.end()) {
-        ::vulcal::gfx::detail::log(::vulcal::gfx::LogLevel::Error, "Invalid material handle: {}", handle.value_);
+        ::vulchovy::gfx::detail::log(::vulchovy::gfx::LogLevel::Error, "Invalid material handle: {}", handle.value_);
         throw std::invalid_argument("Invalid material handle");
     }
     it->second = material;
-    ::vulcal::gfx::detail::log(::vulcal::gfx::LogLevel::Trace, "Updated material {}", handle.value_);
+    ::vulchovy::gfx::detail::log(::vulchovy::gfx::LogLevel::Trace, "Updated material {}", handle.value_);
 }
 
 void OpenGLRenderer::destroy_material(MaterialHandle material) {
     gfx::detail::LogScope log_scope(&log_);
     if (materials_.erase(material.value_) == 0) {
-        ::vulcal::gfx::detail::log(::vulcal::gfx::LogLevel::Error, "Invalid material handle: {}", material.value_);
+        ::vulchovy::gfx::detail::log(::vulchovy::gfx::LogLevel::Error, "Invalid material handle: {}", material.value_);
         throw std::invalid_argument("Invalid material handle");
     }
-    ::vulcal::gfx::detail::log(::vulcal::gfx::LogLevel::Debug, "Destroyed material {}", material.value_);
+    ::vulchovy::gfx::detail::log(::vulchovy::gfx::LogLevel::Debug, "Destroyed material {}", material.value_);
 }
 
 TextureHandle OpenGLRenderer::create_texture(const TextureData& texture) {
@@ -127,17 +127,17 @@ TextureHandle OpenGLRenderer::create_texture(const TextureData& texture) {
 
     TextureHandle handle{ next_resource_id() };
     textures_.emplace(handle.value_, std::make_unique<gfx::Texture>(std::move(image), std::move(sampler)));
-    ::vulcal::gfx::detail::log(::vulcal::gfx::LogLevel::Debug, "Created texture {} ({}x{})", handle.value_, texture.width_, texture.height_);
+    ::vulchovy::gfx::detail::log(::vulchovy::gfx::LogLevel::Debug, "Created texture {} ({}x{})", handle.value_, texture.width_, texture.height_);
     return handle;
 }
 
 void OpenGLRenderer::destroy_texture(TextureHandle texture) {
     gfx::detail::LogScope log_scope(&log_);
     if (textures_.erase(texture.value_) == 0) {
-        ::vulcal::gfx::detail::log(::vulcal::gfx::LogLevel::Error, "Invalid texture handle: {}", texture.value_);
+        ::vulchovy::gfx::detail::log(::vulchovy::gfx::LogLevel::Error, "Invalid texture handle: {}", texture.value_);
         throw std::invalid_argument("Invalid texture handle");
     }
-    ::vulcal::gfx::detail::log(::vulcal::gfx::LogLevel::Debug, "Destroyed texture {}", texture.value_);
+    ::vulchovy::gfx::detail::log(::vulchovy::gfx::LogLevel::Debug, "Destroyed texture {}", texture.value_);
 }
 
 void OpenGLRenderer::render(const RenderData& data, gfx::RenderTarget* target) {
@@ -157,7 +157,7 @@ void OpenGLRenderer::render(const RenderData& data, gfx::RenderTarget* target) {
             if (item.sprite_.texture_.value_ != 0) {
                 const auto found = textures_.find(item.sprite_.texture_.value_);
                 if (found == textures_.end()) {
-                    ::vulcal::gfx::detail::log(::vulcal::gfx::LogLevel::Error, "Sprite render item references an invalid texture: {}", item.sprite_.texture_.value_);
+                    ::vulchovy::gfx::detail::log(::vulchovy::gfx::LogLevel::Error, "Sprite render item references an invalid texture: {}", item.sprite_.texture_.value_);
                     throw std::invalid_argument("Sprite render item references an invalid texture");
                 }
                 texture = found->second.get();
@@ -180,7 +180,7 @@ void OpenGLRenderer::render(const RenderData& data, gfx::RenderTarget* target) {
         const auto mesh     = meshes_.find(item.mesh_.value_);
         const auto material = materials_.find(item.material_.value_);
         if (mesh == meshes_.end() || material == materials_.end()) {
-            ::vulcal::gfx::detail::log(::vulcal::gfx::LogLevel::Error, "Render item references an invalid resource (mesh: {}, material: {})", item.mesh_.value_,
+            ::vulchovy::gfx::detail::log(::vulchovy::gfx::LogLevel::Error, "Render item references an invalid resource (mesh: {}, material: {})", item.mesh_.value_,
                              item.material_.value_);
             throw std::invalid_argument("Render item references an invalid resource");
         }
@@ -207,4 +207,4 @@ std::unique_ptr<RendererBackend> create_opengl_renderer(const gfx::Device& devic
     return std::make_unique<OpenGLRenderer>(device, log);
 }
 
-} // namespace vulcal::render::detail
+} // namespace vulchovy::render::detail

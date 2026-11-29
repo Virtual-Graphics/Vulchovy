@@ -2,7 +2,7 @@
 #include <glad/glad.h>
 #include <functional>
 
-namespace vulcal::gfx{
+namespace vulchovy::gfx{
 class Object{
 protected:
     GLuint id_ = 0;

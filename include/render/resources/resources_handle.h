@@ -1,7 +1,7 @@
 #pragma once
 #include <cstdint>
 
-namespace vulcal::render {
+namespace vulchovy::render {
 
 // 0 is invalid handle
 struct MeshHandle {

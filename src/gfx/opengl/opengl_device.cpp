@@ -11,7 +11,7 @@
 #include <stdexcept>
 #include <utility>
 
-namespace vulcal::gfx::opengl {
+namespace vulchovy::gfx::opengl {
 namespace {
 
 std::atomic_bool device_active = false;
@@ -89,4 +89,4 @@ std::unique_ptr<Device> create_device(ProcLoader load_proc, DeviceOptions option
     }
 }
 
-} // namespace vulcal::gfx::opengl
+} // namespace vulchovy::gfx::opengl

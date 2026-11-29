@@ -13,7 +13,7 @@
 #include <glm/gtc/matrix_transform.hpp>
 #include <vector>
 
-namespace vulcal::render {
+namespace vulchovy::render {
 namespace {
 struct alignas(16) CameraUBO {
     glm::mat4 view_proj_;
@@ -114,4 +114,4 @@ void SpritePass::finish(PassContext& ctx) {
     gfx::OpenGLRenderTarget::unbind();
 }
 
-} // namespace vulcal::render
+} // namespace vulchovy::render

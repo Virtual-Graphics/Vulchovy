@@ -1,6 +1,6 @@
 #pragma once
 #include <glm/glm.hpp>
-namespace vulcal::render {
+namespace vulchovy::render {
 
 struct Material {
     glm::vec3 diffuse_{ 0.9f };

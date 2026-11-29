@@ -2,7 +2,7 @@
 
 #include <cstdint>
 
-namespace vulcal::gfx {
+namespace vulchovy::gfx {
 
 class RenderTarget {
 public:
@@ -17,4 +17,4 @@ public:
     virtual std::uint32_t height() const = 0;
 };
 
-} // namespace vulcal::gfx
+} // namespace vulchovy::gfx

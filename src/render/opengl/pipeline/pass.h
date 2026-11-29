@@ -5,12 +5,12 @@
 #include <cstdint>
 #include <glm/glm.hpp>
 
-namespace vulcal::gfx {
+namespace vulchovy::gfx {
 class OpenGLRenderTarget;
 class Texture;
-} // namespace vulcal::gfx
+} // namespace vulchovy::gfx
 
-namespace vulcal::render {
+namespace vulchovy::render {
 
 class MeshGPU;
 struct Material;
@@ -71,4 +71,4 @@ protected:
     gfx::PipelineState pipeline_state_;
 };
 
-} // namespace vulcal::render
+} // namespace vulchovy::render

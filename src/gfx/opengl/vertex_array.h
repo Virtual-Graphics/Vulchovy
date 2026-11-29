@@ -6,7 +6,7 @@
 #include <cstddef>
 #include <glad/glad.h>
 
-namespace vulcal::gfx {
+namespace vulchovy::gfx {
 
 class VertexArray : public Object {
 public:

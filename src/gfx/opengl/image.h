@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <glad/glad.h>
 
-namespace vulcal::gfx {
+namespace vulchovy::gfx {
 
 class Image : public Object {
 public:

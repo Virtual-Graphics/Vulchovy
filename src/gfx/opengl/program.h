@@ -9,7 +9,7 @@
 #include <glm/gtc/type_ptr.hpp>
 #include <unordered_map>
 #include <string>
-namespace vulcal::gfx{
+namespace vulchovy::gfx{
 class Program : public Object {
 public:
     Program() : Object([](GLuint id){ glDeleteProgram(id); }) {
@@ -32,10 +32,10 @@ public:
         glGetProgramiv(id_, GL_LINK_STATUS, &ok);
         if (ok == GL_FALSE) {
             const std::string log = info_log(id_);
-            ::vulcal::gfx::detail::log(::vulcal::gfx::LogLevel::Error, "Program link failed:\n{}", log);
+            ::vulchovy::gfx::detail::log(::vulchovy::gfx::LogLevel::Error, "Program link failed:\n{}", log);
             throw std::runtime_error("Program link failed");
         }
-        ::vulcal::gfx::detail::log(::vulcal::gfx::LogLevel::Debug, "Linked program {}", id_);
+        ::vulchovy::gfx::detail::log(::vulchovy::gfx::LogLevel::Debug, "Linked program {}", id_);
     }
 
     void use() const { glUseProgram(id_); }
@@ -44,7 +44,7 @@ public:
     void bind_uniform_block(const char* name, std::uint32_t binding) {
         const GLuint index = glGetUniformBlockIndex(id_, name);
         if (index == GL_INVALID_INDEX) {
-            ::vulcal::gfx::detail::log(::vulcal::gfx::LogLevel::Error, "uniform block not found: {}", name);
+            ::vulchovy::gfx::detail::log(::vulchovy::gfx::LogLevel::Error, "uniform block not found: {}", name);
             return;
         }
         glUniformBlockBinding(id_, index, binding);

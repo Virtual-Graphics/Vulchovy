@@ -1,7 +1,7 @@
 #pragma once
 #include <glm/glm.hpp>
 
-namespace vulcal::render {
+namespace vulchovy::render {
 
 struct CameraData {
     glm::mat4 view_{ 1.0f };
@@ -61,4 +61,4 @@ private:
     Spec spec_;
 };
 
-} // namespace vulcal::render
+} // namespace vulchovy::render

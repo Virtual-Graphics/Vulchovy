@@ -8,7 +8,7 @@
 #include "render/opengl/mesh_gpu.h"
 #include "render/shaders/embedded_shaders.h"
 
-namespace vulcal::render {
+namespace vulchovy::render {
 namespace {
 struct alignas(16) CameraUBO {
     glm::mat4 view_proj_;
@@ -92,4 +92,4 @@ void ForwardPass::finish(PassContext& ctx) {
     gfx::OpenGLRenderTarget::unbind();
 }
 
-} // namespace vulcal::render
+} // namespace vulchovy::render

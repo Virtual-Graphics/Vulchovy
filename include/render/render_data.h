@@ -9,7 +9,7 @@
 #include <optional>
 #include <vector>
 
-namespace vulcal::render {
+namespace vulchovy::render {
 
 struct DirectionalLightShadow {
     bool enabled_ = true;
@@ -59,4 +59,4 @@ struct RenderData {
     std::optional<DirectionalLight> directional_light_;
     std::vector<RenderItem> items_;
 };
-} // namespace vulcal::render
+} // namespace vulchovy::render

@@ -4,7 +4,7 @@
 #include "gfx/opengl/vertex_array.h"
 #include "render/resources/mesh_data.h"
 
-namespace vulcal::render{
+namespace vulchovy::render{
 class MeshGPU {
 public:
     explicit MeshGPU(const MeshData& data){

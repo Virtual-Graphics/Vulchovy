@@ -2,7 +2,7 @@
 
 #include "render/renderer.h"
 
-namespace vulcal::render::detail {
+namespace vulchovy::render::detail {
 
 class RendererBackend {
 public:
@@ -17,4 +17,4 @@ public:
     virtual void render(const RenderData& data, gfx::RenderTarget* target) = 0;
 };
 
-} // namespace vulcal::render::detail
+} // namespace vulchovy::render::detail

@@ -8,7 +8,7 @@
 #include <stdexcept>
 #include <filesystem>
 
-namespace vulcal::gfx{
+namespace vulchovy::gfx{
 class Shader : public Object{
 public:
     enum class Type {
@@ -22,7 +22,7 @@ public:
     }
 
     Shader(Type type, const std::filesystem::path& path) : Shader(type,read_file(path.string())) {
-        ::vulcal::gfx::detail::log(::vulcal::gfx::LogLevel::Debug, "Compiled {} shader: {}", type_name(type), path.string());
+        ::vulchovy::gfx::detail::log(::vulchovy::gfx::LogLevel::Debug, "Compiled {} shader: {}", type_name(type), path.string());
     }
 
     Shader(Type type, const char* source) : Shader(type,std::string(source)) {}
@@ -43,7 +43,7 @@ private:
         glGetShaderiv(id_, GL_COMPILE_STATUS, &ok);
         if (ok == GL_FALSE) {
             const std::string log = info_log(id_);
-            ::vulcal::gfx::detail::log(::vulcal::gfx::LogLevel::Error, "Shader compile failed:\n{}", log);
+            ::vulchovy::gfx::detail::log(::vulchovy::gfx::LogLevel::Error, "Shader compile failed:\n{}", log);
             throw std::runtime_error("Shader compilation failed");
         }
     }
@@ -73,7 +73,7 @@ private:
     static std::string read_file(const std::string& path){
         std::ifstream file(path, std::ios::binary);
         if (!file.is_open()) {
-            ::vulcal::gfx::detail::log(::vulcal::gfx::LogLevel::Error, "Could not open shader file: {}", path);
+            ::vulchovy::gfx::detail::log(::vulchovy::gfx::LogLevel::Error, "Could not open shader file: {}", path);
             throw std::runtime_error("Cant open shader file :" + path);
         }
         std::ostringstream oss;

@@ -3,7 +3,7 @@
 #include "gfx/device.h"
 #include "render/renderer_backend.h"
 
-namespace vulcal::render {
+namespace vulchovy::render {
 
 Renderer::Renderer(gfx::Device& device) : backend_(device.create_renderer()) {}
 Renderer::~Renderer() = default;
@@ -17,4 +17,4 @@ TextureHandle Renderer::create_texture(const TextureData& texture) { return back
 void Renderer::destroy_texture(TextureHandle texture) { backend_->destroy_texture(texture); }
 void Renderer::render(const RenderData& data, gfx::RenderTarget* target) { backend_->render(data, target); }
 
-} // namespace vulcal::render
+} // namespace vulchovy::render

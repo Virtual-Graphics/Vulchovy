@@ -3,11 +3,11 @@
 #include "render/opengl/pipeline/pass.h"
 #include "render/resources/material.h"
 
-namespace vulcal::gfx {
+namespace vulchovy::gfx {
 class OpenGLRenderTarget;
-} // namespace vulcal::gfx
+} // namespace vulchovy::gfx
 
-namespace vulcal::render {
+namespace vulchovy::render {
 
 class ForwardPass : public Pass {
 public:
@@ -25,4 +25,4 @@ private:
     gfx::UniformBuffer camera_ubo_;
 };
 
-} // namespace vulcal::render
+} // namespace vulchovy::render

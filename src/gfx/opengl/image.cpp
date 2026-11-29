@@ -5,7 +5,7 @@
 #include <bit>
 #include <stdexcept>
 
-namespace vulcal::gfx {
+namespace vulchovy::gfx {
 
 namespace {
 
@@ -68,7 +68,7 @@ void Image::set_data(const void* pixels, std::uint32_t mip_level) {
 
 void Image::generate_mipmaps() {
     if (mip_levels_ <= 1) {
-        ::vulcal::gfx::detail::log(::vulcal::gfx::LogLevel::Warning, "Image::generate_mipmaps called with a single mip level");
+        ::vulchovy::gfx::detail::log(::vulchovy::gfx::LogLevel::Warning, "Image::generate_mipmaps called with a single mip level");
         return;
     }
     glGenerateTextureMipmap(id_);

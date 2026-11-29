@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <glm/glm.hpp>
 
-namespace vulcal::gfx {
+namespace vulchovy::gfx {
 
 enum class Primitive {
     Points,
@@ -32,4 +32,4 @@ public:
     static void draw_indexed(const VertexArray& vao, Primitive primitive = Primitive::Triangles);
 };
 
-} // namespace vulcal::gfx
+} // namespace vulchovy::gfx

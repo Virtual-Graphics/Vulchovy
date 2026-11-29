@@ -8,7 +8,7 @@
 #include <memory>
 #include <optional>
 
-namespace vulcal::gfx {
+namespace vulchovy::gfx {
 
 class OpenGLRenderTarget final : public RenderTarget {
 public:
@@ -55,4 +55,4 @@ private:
 
 const OpenGLRenderTarget& require_opengl_target(const RenderTarget& target);
 
-} // namespace vulcal::gfx
+} // namespace vulchovy::gfx

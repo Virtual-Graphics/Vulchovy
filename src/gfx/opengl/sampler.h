@@ -6,7 +6,7 @@
 #include <glm/glm.hpp>
 #include <optional>
 
-namespace vulcal::gfx {
+namespace vulchovy::gfx {
 
 class Sampler : public Object {
 public:

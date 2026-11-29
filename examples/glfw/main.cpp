@@ -16,12 +16,12 @@ namespace {
 
 void run(GLFWwindow* window, bool smoke_test) {
     glfwMakeContextCurrent(window);
-    auto device = vulcal::gfx::opengl::create_device(glfwGetProcAddress, {
-        .log = [](vulcal::gfx::LogLevel level, std::string_view message) {
-            if (level >= vulcal::gfx::LogLevel::Info) std::clog << message << '\n';
+    auto device = vulchovy::gfx::opengl::create_device(glfwGetProcAddress, {
+        .log = [](vulchovy::gfx::LogLevel level, std::string_view message) {
+            if (level >= vulchovy::gfx::LogLevel::Info) std::clog << message << '\n';
         },
     });
-    vulcal::render::Renderer renderer(*device);
+    vulchovy::render::Renderer renderer(*device);
     const auto mesh = renderer.create_mesh({
         .vertices_ = {
             { { -0.75f, -0.6f, 0.0f }, { 0.0f, 0.0f, 1.0f } },
@@ -31,7 +31,7 @@ void run(GLFWwindow* window, bool smoke_test) {
         .indices_ = { 0, 1, 2 },
     });
     const auto material = renderer.create_material({ .diffuse_ = { 1.0f, 0.4f, 0.1f } });
-    vulcal::render::RenderData data;
+    vulchovy::render::RenderData data;
     data.environment_.ambient_color_ = { 0.8f, 0.8f, 0.8f };
     data.environment_.clear_color_ = { 0.0f, 0.0f, 0.0f, 1.0f };
     data.items_.push_back({ .mesh_ = mesh, .material_ = material });
@@ -39,7 +39,7 @@ void run(GLFWwindow* window, bool smoke_test) {
     if (smoke_test) {
         auto target = device->create_render_target({ .width = 64, .height = 64 });
         renderer.render(data, target.get());
-        vulcal::gfx::opengl::bind_render_target(*target);
+        vulchovy::gfx::opengl::bind_render_target(*target);
         std::array<unsigned char, 4> center{};
         std::array<unsigned char, 4> background{};
         glReadPixels(32, 32, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, center.data());
@@ -55,7 +55,7 @@ void run(GLFWwindow* window, bool smoke_test) {
         int width = 0, height = 0;
         glfwGetFramebufferSize(window, &width, &height);
         if (width <= 0 || height <= 0) continue;
-        vulcal::gfx::opengl::bind_default_framebuffer(width, height);
+        vulchovy::gfx::opengl::bind_default_framebuffer(width, height);
         renderer.render(data);
         glfwSwapBuffers(window);
     }
