@@ -1,9 +1,9 @@
 #include "render/opengl/pipeline/forward_pass.h"
 
-#include "gfx/opengl/command.h"
-#include "gfx/opengl/gl_render_target.h"
-#include "gfx/opengl/texture.h"
-#include "gfx/opengl/vertex_array.h"
+#include "rhi/opengl/command.h"
+#include "rhi/opengl/gl_render_target.h"
+#include "rhi/opengl/texture.h"
+#include "rhi/opengl/vertex_array.h"
 #include "render/render_data.h"
 #include "render/opengl/mesh_gpu.h"
 #include "render/shaders/embedded_shaders.h"
@@ -28,8 +28,8 @@ void ForwardPass::prepare(PassContext& ctx) {
     if (ctx.target_ != nullptr) {
         ctx.target_->bind();
     } else {
-        gfx::OpenGLRenderTarget::unbind();
-        gfx::Command::set_viewport(static_cast<std::uint32_t>(ctx.viewport_.z), static_cast<std::uint32_t>(ctx.viewport_.w));
+        rhi::OpenGLRenderTarget::unbind();
+        rhi::Command::set_viewport(static_cast<std::uint32_t>(ctx.viewport_.z), static_cast<std::uint32_t>(ctx.viewport_.w));
     }
 
     bind_pipeline();
@@ -37,7 +37,7 @@ void ForwardPass::prepare(PassContext& ctx) {
     if (ctx.target_ != nullptr) {
         ctx.target_->clear(ctx.data_.environment_.clear_color_, 1.0f);
     } else {
-        gfx::Command::clear(ctx.data_.environment_.clear_color_);
+        rhi::Command::clear(ctx.data_.environment_.clear_color_);
     }
 
     const CameraUBO camera_ubo{ ctx.data_.camera_.projection_ * ctx.data_.camera_.view_, glm::vec4(ctx.data_.camera_.position_, 1.0f) };
@@ -83,13 +83,13 @@ void ForwardPass::draw(PassContext& ctx, const DrawItem& item) {
     program_.set("u_diffuse", material.diffuse_);
     program_.set("u_specular", material.specular_);
     program_.set("u_shininess", material.shininess_);
-    gfx::Command::draw_indexed(item.mesh_->vertex_array());
+    rhi::Command::draw_indexed(item.mesh_->vertex_array());
 }
 
 void ForwardPass::finish(PassContext& ctx) {
-    gfx::Program::unuse();
-    gfx::VertexArray::unbind();
-    gfx::OpenGLRenderTarget::unbind();
+    rhi::Program::unuse();
+    rhi::VertexArray::unbind();
+    rhi::OpenGLRenderTarget::unbind();
 }
 
 } // namespace vulchovy::render

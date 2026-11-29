@@ -2,8 +2,8 @@
 #include <GLFW/glfw3.h>
 #include <glad/glad.h>
 
-#include "gfx/opengl/device.h"
-#include "gfx/opengl/interop.h"
+#include "rhi/opengl/device.h"
+#include "rhi/opengl/interop.h"
 #include "render/renderer.h"
 
 #include <array>
@@ -16,9 +16,9 @@ namespace {
 
 void run(GLFWwindow* window, bool smoke_test) {
     glfwMakeContextCurrent(window);
-    auto device = vulchovy::gfx::opengl::create_device(glfwGetProcAddress, {
-        .log = [](vulchovy::gfx::LogLevel level, std::string_view message) {
-            if (level >= vulchovy::gfx::LogLevel::Info) std::clog << message << '\n';
+    auto device = vulchovy::rhi::opengl::create_device(glfwGetProcAddress, {
+        .log = [](vulchovy::rhi::LogLevel level, std::string_view message) {
+            if (level >= vulchovy::rhi::LogLevel::Info) std::clog << message << '\n';
         },
     });
     vulchovy::render::Renderer renderer(*device);
@@ -39,7 +39,7 @@ void run(GLFWwindow* window, bool smoke_test) {
     if (smoke_test) {
         auto target = device->create_render_target({ .width = 64, .height = 64 });
         renderer.render(data, target.get());
-        vulchovy::gfx::opengl::bind_render_target(*target);
+        vulchovy::rhi::opengl::bind_render_target(*target);
         std::array<unsigned char, 4> center{};
         std::array<unsigned char, 4> background{};
         glReadPixels(32, 32, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, center.data());
@@ -55,7 +55,7 @@ void run(GLFWwindow* window, bool smoke_test) {
         int width = 0, height = 0;
         glfwGetFramebufferSize(window, &width, &height);
         if (width <= 0 || height <= 0) continue;
-        vulchovy::gfx::opengl::bind_default_framebuffer(width, height);
+        vulchovy::rhi::opengl::bind_default_framebuffer(width, height);
         renderer.render(data);
         glfwSwapBuffers(window);
     }

@@ -1,9 +1,9 @@
 #include "render/opengl/pipeline/shadow_pass.h"
 
-#include "gfx/log.h"
-#include "gfx/opengl/command.h"
-#include "gfx/opengl/debug.h"
-#include "gfx/opengl/gl_render_target.h"
+#include "rhi/log.h"
+#include "rhi/opengl/command.h"
+#include "rhi/opengl/debug.h"
+#include "rhi/opengl/gl_render_target.h"
 #include "render/render_data.h"
 #include "render/opengl/mesh_gpu.h"
 #include "render/shaders/embedded_shaders.h"
@@ -53,19 +53,19 @@ void ShadowPass::ensure_target(std::uint32_t map_size) {
 
     map_size_ = map_size;
 
-    gfx::OpenGLRenderTarget::Spec spec;
+    rhi::OpenGLRenderTarget::Spec spec;
     spec.width = map_size;
     spec.height = map_size;
     spec.color_format = std::nullopt;
-    spec.depth_format = gfx::Image::Format::Depth32F;
+    spec.depth_format = rhi::Image::Format::Depth32F;
 
-    gfx::Sampler::Spec depth_sampler = gfx::Sampler::Spec::clamp_to_edge();
-    depth_sampler.compare_func = gfx::CompareFunc::LessEqual;
+    rhi::Sampler::Spec depth_sampler = rhi::Sampler::Spec::clamp_to_edge();
+    depth_sampler.compare_func = rhi::CompareFunc::LessEqual;
     spec.depth_sampler = depth_sampler;
 
-    target_ = std::make_unique<gfx::OpenGLRenderTarget>(spec);
-    gfx::set_object_label(GL_TEXTURE, target_->depth()->image().id(), "shadow map");
-    ::vulchovy::gfx::detail::log(::vulchovy::gfx::LogLevel::Debug, "Shadow map created: {}x{}", map_size, map_size);
+    target_ = std::make_unique<rhi::OpenGLRenderTarget>(spec);
+    rhi::set_object_label(GL_TEXTURE, target_->depth()->image().id(), "shadow map");
+    ::vulchovy::rhi::detail::log(::vulchovy::rhi::LogLevel::Debug, "Shadow map created: {}x{}", map_size, map_size);
 }
 
 void ShadowPass::prepare(PassContext& ctx) {
@@ -86,7 +86,7 @@ void ShadowPass::draw(PassContext& ctx, const DrawItem& item) {
     if (item.kind_ != RenderItemKind::Mesh) return;
 
     program_.set("u_model", item.world_transform_);
-    gfx::Command::draw_indexed(item.mesh_->vertex_array());
+    rhi::Command::draw_indexed(item.mesh_->vertex_array());
 }
 
 void ShadowPass::finish(PassContext& ctx) {}

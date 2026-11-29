@@ -14,11 +14,11 @@ Include Vulchovy with `add_subdirectory()` and link `vulchovy::render`. The libr
 ## Integrate
 
 1. Create and activate an OpenGL context with your window library.
-2. Call `vulchovy::gfx::opengl::create_device()` from `gfx/opengl/device.h` with the host's GL procedure lookup callback. You can also supply a log callback in `DeviceOptions`.
+2. Call `vulchovy::rhi::opengl::create_device()` from `rhi/opengl/device.h` with the host's GL procedure lookup callback. You can also supply a log callback in `DeviceOptions`.
 3. Construct `vulchovy::render::Renderer` with the device. Create resources and submit `RenderData` to a device-created render target or to the host's default framebuffer.
 4. Release renderers and render targets before the device. Keep the GL context current until they are all destroyed. The current GL backend supports one active device per process.
 
-`gfx/device.h`, `gfx/render_target.h`, and `render/renderer.h` define the common API. OpenGL-specific setup and interoperability live in `gfx/opengl/`. The current pass implementation is OpenGL-specific. Vulkan and D3D12 can use the same public boundary as their backends are implemented.
+`rhi/device.h`, `rhi/render_target.h`, and `render/renderer.h` define the common API. OpenGL-specific setup and interoperability live in `rhi/opengl/`. The current pass implementation is OpenGL-specific. Vulkan and D3D12 can use the same public boundary as their backends are implemented.
 
 ## GLFW example
 

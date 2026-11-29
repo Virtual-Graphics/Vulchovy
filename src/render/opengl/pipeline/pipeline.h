@@ -3,9 +3,9 @@
 #include <memory>
 #include <vector>
 
-namespace vulchovy::gfx {
+namespace vulchovy::rhi {
 class OpenGLRenderTarget;
-} // namespace vulchovy::gfx
+} // namespace vulchovy::rhi
 
 namespace vulchovy::render {
 
@@ -17,7 +17,7 @@ class Pipeline {
 public:
     Pipeline();
 
-    void render(const RenderData& data, gfx::OpenGLRenderTarget* target, const std::vector<DrawItem>& items);
+    void render(const RenderData& data, rhi::OpenGLRenderTarget* target, const std::vector<DrawItem>& items);
 
 private:
     std::vector<std::unique_ptr<Pass>> passes_;

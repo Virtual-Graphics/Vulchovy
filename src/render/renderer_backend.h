@@ -14,7 +14,7 @@ public:
     virtual void destroy_material(MaterialHandle material) = 0;
     virtual TextureHandle create_texture(const TextureData& texture) = 0;
     virtual void destroy_texture(TextureHandle texture) = 0;
-    virtual void render(const RenderData& data, gfx::RenderTarget* target) = 0;
+    virtual void render(const RenderData& data, rhi::RenderTarget* target) = 0;
 };
 
 } // namespace vulchovy::render::detail

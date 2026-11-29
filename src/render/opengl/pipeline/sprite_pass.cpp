@@ -1,8 +1,8 @@
 #include "render/opengl/pipeline/sprite_pass.h"
 
-#include "gfx/opengl/command.h"
-#include "gfx/opengl/gl_render_target.h"
-#include "gfx/opengl/texture.h"
+#include "rhi/opengl/command.h"
+#include "rhi/opengl/gl_render_target.h"
+#include "rhi/opengl/texture.h"
 #include "render/render_data.h"
 #include "render/shaders/embedded_shaders.h"
 
@@ -33,10 +33,10 @@ SpritePass::SpritePass()
                  .depth_write = false,
                  .cull        = false,
                  .blend       = true,
-                 .src_rgb     = gfx::PipelineState::BlendFactor::SrcAlpha,
-                 .dst_rgb     = gfx::PipelineState::BlendFactor::OneMinusSrcAlpha,
-                 .src_alpha   = gfx::PipelineState::BlendFactor::One,
-                 .dst_alpha   = gfx::PipelineState::BlendFactor::OneMinusSrcAlpha }) {
+                 .src_rgb     = rhi::PipelineState::BlendFactor::SrcAlpha,
+                 .dst_rgb     = rhi::PipelineState::BlendFactor::OneMinusSrcAlpha,
+                 .src_alpha   = rhi::PipelineState::BlendFactor::One,
+                 .dst_alpha   = rhi::PipelineState::BlendFactor::OneMinusSrcAlpha }) {
     load_shaders(shaders::sprite_vert, shaders::sprite_frag);
     program_.bind_uniform_block("CameraBlock", 0);
     camera_ubo_.set_data(CameraUBO{ glm::mat4(1.0f), glm::vec4() }, 0);
@@ -50,9 +50,9 @@ SpritePass::SpritePass()
     const std::vector<std::uint32_t> indices{ 0, 1, 2, 2, 3, 0 };
 
     quad_vertices_.set_data(vertices);
-    quad_indices_.set_data(indices, gfx::IndexBuffer::Type::Uint32);
+    quad_indices_.set_data(indices, rhi::IndexBuffer::Type::Uint32);
 
-    const gfx::VertexLayout layout{
+    const rhi::VertexLayout layout{
         {
             { 0, 2, GL_FLOAT, GL_FALSE, offsetof(SpriteVertex, position_) },
             { 1, 2, GL_FLOAT, GL_FALSE, offsetof(SpriteVertex, uv_) },
@@ -62,10 +62,10 @@ SpritePass::SpritePass()
     quad_vertex_array_.set_vertex_buffer(quad_vertices_, layout);
     quad_vertex_array_.set_index_buffer(quad_indices_);
 
-    gfx::Image white_image(gfx::Image::Format::RGBA8, 1, 1, 1);
+    rhi::Image white_image(rhi::Image::Format::RGBA8, 1, 1, 1);
     const std::uint8_t white[4]{ 255, 255, 255, 255 };
     white_image.set_data(white);
-    white_texture_ = std::make_unique<gfx::Texture>(std::move(white_image), gfx::Sampler(gfx::Sampler::Spec::clamp_to_edge()));
+    white_texture_ = std::make_unique<rhi::Texture>(std::move(white_image), rhi::Sampler(rhi::Sampler::Spec::clamp_to_edge()));
 }
 
 bool SpritePass::enabled(const RenderData& data) const {
@@ -76,8 +76,8 @@ void SpritePass::prepare(PassContext& ctx) {
     if (ctx.target_ != nullptr) {
         ctx.target_->bind();
     } else {
-        gfx::OpenGLRenderTarget::unbind();
-        gfx::Command::set_viewport(static_cast<std::uint32_t>(ctx.viewport_.z), static_cast<std::uint32_t>(ctx.viewport_.w));
+        rhi::OpenGLRenderTarget::unbind();
+        rhi::Command::set_viewport(static_cast<std::uint32_t>(ctx.viewport_.z), static_cast<std::uint32_t>(ctx.viewport_.w));
     }
 
     bind_pipeline();
@@ -97,7 +97,7 @@ void SpritePass::draw(PassContext& ctx, const DrawItem& item) {
     const glm::vec2 pivot_offset = sprite.pivot_ - glm::vec2(0.5f);
     const glm::mat4 model = item.world_transform_ * glm::translate(glm::mat4(1.0f), glm::vec3(-pivot_offset.x, -pivot_offset.y, 0.0f));
 
-    const gfx::Texture& texture = sprite.texture_ != nullptr ? *sprite.texture_ : *white_texture_;
+    const rhi::Texture& texture = sprite.texture_ != nullptr ? *sprite.texture_ : *white_texture_;
     texture.bind(kTextureUnit);
 
     program_.set("u_model", model);
@@ -105,13 +105,13 @@ void SpritePass::draw(PassContext& ctx, const DrawItem& item) {
     program_.set("u_uv_rect", sprite.uv_rect_);
     program_.set("u_flip", glm::vec2(sprite.flip_x_ ? 1.0f : 0.0f, sprite.flip_y_ ? 1.0f : 0.0f));
 
-    gfx::Command::draw_indexed(quad_vertex_array_);
+    rhi::Command::draw_indexed(quad_vertex_array_);
 }
 
 void SpritePass::finish(PassContext& ctx) {
-    gfx::Program::unuse();
-    gfx::VertexArray::unbind();
-    gfx::OpenGLRenderTarget::unbind();
+    rhi::Program::unuse();
+    rhi::VertexArray::unbind();
+    rhi::OpenGLRenderTarget::unbind();
 }
 
 } // namespace vulchovy::render

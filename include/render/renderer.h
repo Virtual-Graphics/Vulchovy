@@ -7,7 +7,7 @@
 #include "render/resources/texture_data.h"
 #include <memory>
 
-namespace vulchovy::gfx{
+namespace vulchovy::rhi{
 class Device;
 class RenderTarget;
 }
@@ -20,7 +20,7 @@ class RendererBackend;
 
 class Renderer {
 public:
-    explicit Renderer(gfx::Device& device);
+    explicit Renderer(rhi::Device& device);
     ~Renderer();
 
     MeshHandle create_mesh(const MeshData& data);
@@ -33,7 +33,7 @@ public:
     TextureHandle create_texture(const TextureData& texture);
     void destroy_texture(TextureHandle texture);
 
-    void render(const RenderData& data, gfx::RenderTarget* target = nullptr);
+    void render(const RenderData& data, rhi::RenderTarget* target = nullptr);
 private:
     std::unique_ptr<detail::RendererBackend> backend_;
 };

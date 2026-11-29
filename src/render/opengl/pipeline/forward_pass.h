@@ -1,11 +1,11 @@
 #pragma once
-#include "gfx/opengl/uniform_buffer.h"
+#include "rhi/opengl/uniform_buffer.h"
 #include "render/opengl/pipeline/pass.h"
 #include "render/resources/material.h"
 
-namespace vulchovy::gfx {
+namespace vulchovy::rhi {
 class OpenGLRenderTarget;
-} // namespace vulchovy::gfx
+} // namespace vulchovy::rhi
 
 namespace vulchovy::render {
 
@@ -22,7 +22,7 @@ public:
 private:
     void set_light(const RenderData& data);
 
-    gfx::UniformBuffer camera_ubo_;
+    rhi::UniformBuffer camera_ubo_;
 };
 
 } // namespace vulchovy::render
