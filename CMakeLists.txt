@@ -1,0 +1,56 @@
+cmake_minimum_required(VERSION 3.28)
+project(Vulchovy LANGUAGES C CXX)
+
+option(VULCHOVY_BUILD_GLFW_EXAMPLE "Build the standalone GLFW example" OFF)
+
+if(NOT TARGET glm::glm)
+    include(FetchContent)
+    FetchContent_Declare(glm
+        GIT_REPOSITORY https://github.com/g-truc/glm.git
+        GIT_TAG 1.0.3
+        GIT_SHALLOW TRUE
+    )
+    FetchContent_MakeAvailable(glm)
+endif()
+add_subdirectory(third_party/glad)
+
+foreach(shader IN ITEMS blinn_phong.vert blinn_phong.frag shadow.vert shadow.frag sprite.vert sprite.frag)
+    set(shader_path "${CMAKE_CURRENT_SOURCE_DIR}/src/render/shaders/${shader}")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${shader_path}")
+    string(MAKE_C_IDENTIFIER "${shader}" shader_identifier)
+    string(TOUPPER "${shader_identifier}" shader_variable)
+    file(READ "${shader_path}" "${shader_variable}")
+endforeach()
+
+set(embedded_shaders_dir "${CMAKE_CURRENT_BINARY_DIR}/generated")
+configure_file(
+    src/render/shaders/embedded_shaders.h.in
+    "${embedded_shaders_dir}/render/shaders/embedded_shaders.h"
+    @ONLY NEWLINE_STYLE LF
+)
+
+add_library(vulchovy STATIC
+    src/gfx/opengl/command.cpp
+    src/gfx/opengl/gl_render_target.cpp
+    src/gfx/opengl/image.cpp
+    src/gfx/opengl/opengl_device.cpp
+    src/gfx/opengl/opengl_interop.cpp
+    src/gfx/opengl/pipeline_state.cpp
+    src/gfx/opengl/sampler.cpp
+    src/render/camera.cpp
+    src/render/opengl/renderer.cpp
+    src/render/renderer.cpp
+    src/render/opengl/pipeline/forward_pass.cpp
+    src/render/opengl/pipeline/pass.cpp
+    src/render/opengl/pipeline/pipeline.cpp
+    src/render/opengl/pipeline/shadow_pass.cpp
+    src/render/opengl/pipeline/sprite_pass.cpp
+)
+add_library(vulchovy::render ALIAS vulchovy)
+target_compile_features(vulchovy PUBLIC cxx_std_23)
+target_include_directories(vulchovy PUBLIC include PRIVATE src "${embedded_shaders_dir}")
+target_link_libraries(vulchovy PUBLIC glm::glm PRIVATE vulchovy_glad)
+
+if(VULCHOVY_BUILD_GLFW_EXAMPLE)
+    add_subdirectory(examples/glfw)
+endif()
