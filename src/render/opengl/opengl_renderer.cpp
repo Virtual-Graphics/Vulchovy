@@ -3,7 +3,7 @@
 
 #include "rhi/log.h"
 #include "rhi/opengl/debug.h"
-#include "rhi/opengl/gl_render_target.h"
+#include "rhi/opengl/render_target.h"
 #include "rhi/opengl/texture.h"
 #include "render/opengl/pipeline/pipeline.h"
 #include "render/opengl/mesh_gpu.h"

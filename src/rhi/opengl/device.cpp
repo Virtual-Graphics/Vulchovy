@@ -2,7 +2,7 @@
 
 #include "rhi/opengl/command.h"
 #include "rhi/opengl/debug.h"
-#include "rhi/opengl/gl_render_target.h"
+#include "rhi/opengl/render_target.h"
 #include "rhi/log.h"
 #include "rhi/opengl/pipeline_state.h"
 #include "render/opengl/renderer.h"

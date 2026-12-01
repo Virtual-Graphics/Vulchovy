@@ -1,7 +1,7 @@
 #include "render/opengl/pipeline/forward_pass.h"
 
 #include "rhi/opengl/command.h"
-#include "rhi/opengl/gl_render_target.h"
+#include "rhi/opengl/render_target.h"
 #include "rhi/opengl/texture.h"
 #include "rhi/opengl/vertex_array.h"
 #include "render/render_data.h"

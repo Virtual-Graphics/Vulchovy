@@ -1,4 +1,4 @@
-#include "rhi/opengl/gl_render_target.h"
+#include "rhi/opengl/render_target.h"
 
 #include "rhi/log.h"
 #include <stdexcept>
