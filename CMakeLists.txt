@@ -34,7 +34,6 @@ add_library(vulchovy STATIC
     src/rhi/opengl/gl_render_target.cpp
     src/rhi/opengl/image.cpp
     src/rhi/opengl/opengl_device.cpp
-    src/rhi/opengl/opengl_interop.cpp
     src/rhi/opengl/pipeline_state.cpp
     src/rhi/opengl/sampler.cpp
     src/render/camera.cpp

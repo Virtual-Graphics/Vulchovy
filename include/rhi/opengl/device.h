@@ -2,6 +2,8 @@
 
 #include "rhi/device.h"
 
+#include <memory>
+
 namespace vulchovy::rhi::opengl {
 
 using ProcAddress = void (*)();

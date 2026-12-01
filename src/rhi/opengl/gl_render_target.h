@@ -26,10 +26,10 @@ public:
 
     void resize(std::uint32_t width, std::uint32_t height) override;
 
-    void bind() const;
+    void bind() const override;
     static void unbind();
 
-    void clear(const glm::vec4& color, float depth = 1.0f) const;
+    void clear(const glm::vec4& color, float depth = 1.0f) const override;
     void clear_color(const glm::vec4& color) const;
     void clear_depth(float depth = 1.0f) const;
 
@@ -39,6 +39,7 @@ public:
 
     std::uint32_t width() const override { return spec_.width; }
     std::uint32_t height() const override { return spec_.height; }
+    std::uint32_t color_texture_name() const override { return color_ ? color_->image().id() : 0; }
     const Device* owner() const { return owner_; }
 
 private:

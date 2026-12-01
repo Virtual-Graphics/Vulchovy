@@ -1,5 +1,6 @@
 #include "rhi/opengl/device.h"
 
+#include "rhi/opengl/command.h"
 #include "rhi/opengl/debug.h"
 #include "rhi/opengl/gl_render_target.h"
 #include "rhi/log.h"
@@ -65,6 +66,18 @@ public:
         return std::make_unique<OpenGLRenderTarget>(
                 OpenGLRenderTarget::Spec{ .width = spec.width, .height = spec.height }, this, &log_);
     }
+
+    void bind_default_framebuffer(std::uint32_t width, std::uint32_t height) override {
+        OpenGLRenderTarget::unbind();
+        Command::set_viewport(width, height);
+    }
+
+    void clear_default_framebuffer(const glm::vec4& color) override {
+        OpenGLRenderTarget::unbind();
+        Command::clear(color);
+    }
+
+    void invalidate_pipeline_state() override { PipelineState::reset_cache(); }
 
 private:
     std::unique_ptr<render::detail::RendererBackend> create_renderer() override {

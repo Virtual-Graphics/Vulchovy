@@ -3,7 +3,6 @@
 #include <glad/glad.h>
 
 #include "rhi/opengl/device.h"
-#include "rhi/opengl/interop.h"
 #include "render/renderer.h"
 
 #include <array>
@@ -39,7 +38,7 @@ void run(GLFWwindow* window, bool smoke_test) {
     if (smoke_test) {
         auto target = device->create_render_target({ .width = 64, .height = 64 });
         renderer.render(data, target.get());
-        vulchovy::rhi::opengl::bind_render_target(*target);
+        target->bind();
         std::array<unsigned char, 4> center{};
         std::array<unsigned char, 4> background{};
         glReadPixels(32, 32, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, center.data());
@@ -55,7 +54,7 @@ void run(GLFWwindow* window, bool smoke_test) {
         int width = 0, height = 0;
         glfwGetFramebufferSize(window, &width, &height);
         if (width <= 0 || height <= 0) continue;
-        vulchovy::rhi::opengl::bind_default_framebuffer(width, height);
+        device->bind_default_framebuffer(width, height);
         renderer.render(data);
         glfwSwapBuffers(window);
     }
