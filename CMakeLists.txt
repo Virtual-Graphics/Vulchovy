@@ -38,6 +38,7 @@ add_library(vulchovy STATIC
     src/rhi/opengl/sampler.cpp
     src/render/camera.cpp
     src/render/renderer.cpp
+    src/render/resources/resource_manager.cpp
     src/render/pipeline/forward_pass.cpp
     src/render/pipeline/pass.cpp
     src/render/pipeline/pipeline.cpp
