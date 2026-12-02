@@ -13,7 +13,7 @@
 namespace vulchovy::render {
 
 struct Renderer::Impl final {
-    Impl(const rhi::Device& device, const rhi::LogSink& log);
+    explicit Impl(const rhi::Device& device);
     ~Impl();
 
     MeshHandle create_mesh(const MeshData& data);
@@ -27,20 +27,15 @@ struct Renderer::Impl final {
 
 private:
     const rhi::Device& device_;
-    const rhi::LogSink& log_;
     ResourceManager resources_;
     Pipeline pipeline_;
 };
 
-Renderer::Impl::Impl(const rhi::Device& device, const rhi::LogSink& log)
-        : device_(device), log_(log), resources_(log) {
-    ::vulchovy::rhi::detail::log(::vulchovy::rhi::LogLevel::Debug, "Renderer: initialized");
+Renderer::Impl::Impl(const rhi::Device& device) : device_(device) {
+    rhi::log::debug("Renderer: initialized");
 }
 
-Renderer::Impl::~Impl() {
-    rhi::detail::LogScope log_scope(&log_);
-    ::vulchovy::rhi::detail::log(::vulchovy::rhi::LogLevel::Debug, "Renderer: shutting down");
-}
+Renderer::Impl::~Impl() { rhi::log::debug("Renderer: shutting down"); }
 
 MeshHandle Renderer::Impl::create_mesh(const MeshData& data) { return resources_.create_mesh(data); }
 void Renderer::Impl::destroy_mesh(MeshHandle mesh) { resources_.destroy_mesh(mesh); }
@@ -51,8 +46,6 @@ TextureHandle Renderer::Impl::create_texture(const TextureData& texture) { retur
 void Renderer::Impl::destroy_texture(TextureHandle texture) { resources_.destroy_texture(texture); }
 
 void Renderer::Impl::render(const RenderData& data, rhi::RenderTarget* target) {
-    rhi::detail::LogScope log_scope(&log_);
-
     rhi::gl::DebugScope scope("Renderer::render");
     auto* render_target = dynamic_cast<rhi::gl::OpenGLRenderTarget*>(target);
     if (target && (!render_target || render_target->owner() != &device_)) {
@@ -67,8 +60,7 @@ void Renderer::Impl::render(const RenderData& data, rhi::RenderTarget* target) {
             if (item.sprite_.texture_.value_ != 0) {
                 texture = resources_.find_texture(item.sprite_.texture_);
                 if (!texture) {
-                    ::vulchovy::rhi::detail::log(::vulchovy::rhi::LogLevel::Error, "Sprite render item references an invalid texture: {}",
-                                                 item.sprite_.texture_.value_);
+                    rhi::log::error("Sprite render item references an invalid texture: {}", item.sprite_.texture_.value_);
                     throw std::invalid_argument("Sprite render item references an invalid texture");
                 }
             }
@@ -90,8 +82,7 @@ void Renderer::Impl::render(const RenderData& data, rhi::RenderTarget* target) {
         const auto* mesh     = resources_.find_mesh(item.mesh_);
         const auto* material = resources_.find_material(item.material_);
         if (!mesh || !material) {
-            ::vulchovy::rhi::detail::log(::vulchovy::rhi::LogLevel::Error, "Render item references an invalid resource (mesh: {}, material: {})",
-                                         item.mesh_.value_, item.material_.value_);
+            rhi::log::error("Render item references an invalid resource (mesh: {}, material: {})", item.mesh_.value_, item.material_.value_);
             throw std::invalid_argument("Render item references an invalid resource");
         }
         items.push_back(DrawItem{ .kind_            = RenderItemKind::Mesh,
@@ -110,7 +101,7 @@ void Renderer::Impl::render(const RenderData& data, rhi::RenderTarget* target) {
     pipeline_.render(data, render_target, items);
 }
 
-Renderer::Renderer(rhi::Device& device) : impl_(std::make_unique<Impl>(device, device.log_sink())) {}
+Renderer::Renderer(rhi::Device& device) : impl_(std::make_unique<Impl>(device)) {}
 Renderer::~Renderer() = default;
 
 MeshHandle Renderer::create_mesh(const MeshData& data) { return impl_->create_mesh(data); }

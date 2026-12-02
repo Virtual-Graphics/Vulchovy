@@ -21,31 +21,27 @@ std::uint64_t next_resource_id() {
 
 } // namespace
 
-ResourceManager::ResourceManager(const rhi::LogSink& log) : log_(log) {}
+ResourceManager::ResourceManager() = default;
 
 ResourceManager::~ResourceManager() {
-    rhi::detail::LogScope log_scope(&log_);
-    ::vulchovy::rhi::detail::log(::vulchovy::rhi::LogLevel::Debug, "ResourceManager: releasing GPU cache ({} meshes, {} materials, {} textures)",
-                                 meshes_.size(), materials_.size(), textures_.size());
+    rhi::log::debug("ResourceManager: releasing GPU cache ({} meshes, {} materials, {} textures)", meshes_.size(), materials_.size(),
+                    textures_.size());
 }
 
 MeshHandle ResourceManager::create_mesh(const MeshData& data) {
-    rhi::detail::LogScope log_scope(&log_);
     auto mesh = std::make_unique<MeshGPU>(data);
     MeshHandle handle{ next_resource_id() };
     meshes_.emplace(handle.value_, std::move(mesh));
-    ::vulchovy::rhi::detail::log(::vulchovy::rhi::LogLevel::Debug, "Created mesh {} ({} vertices, {} indices)", handle.value_, data.vertices_.size(),
-                                 data.indices_.size());
+    rhi::log::debug("Created mesh {} ({} vertices, {} indices)", handle.value_, data.vertices_.size(), data.indices_.size());
     return handle;
 }
 
 void ResourceManager::destroy_mesh(MeshHandle mesh) {
-    rhi::detail::LogScope log_scope(&log_);
     if (meshes_.erase(mesh.value_) == 0) {
-        ::vulchovy::rhi::detail::log(::vulchovy::rhi::LogLevel::Error, "Invalid mesh handle: {}", mesh.value_);
+        rhi::log::error("Invalid mesh handle: {}", mesh.value_);
         throw std::invalid_argument("Invalid mesh handle");
     }
-    ::vulchovy::rhi::detail::log(::vulchovy::rhi::LogLevel::Debug, "Destroyed mesh {}", mesh.value_);
+    rhi::log::debug("Destroyed mesh {}", mesh.value_);
 }
 
 const MeshGPU* ResourceManager::find_mesh(MeshHandle handle) const {
@@ -54,31 +50,28 @@ const MeshGPU* ResourceManager::find_mesh(MeshHandle handle) const {
 }
 
 MaterialHandle ResourceManager::create_material(const Material& material) {
-    rhi::detail::LogScope log_scope(&log_);
     MaterialHandle handle{ next_resource_id() };
     materials_.emplace(handle.value_, material);
-    ::vulchovy::rhi::detail::log(::vulchovy::rhi::LogLevel::Debug, "Created material {}", handle.value_);
+    rhi::log::debug("Created material {}", handle.value_);
     return handle;
 }
 
 void ResourceManager::update_material(MaterialHandle handle, const Material& material) {
-    rhi::detail::LogScope log_scope(&log_);
     auto it = materials_.find(handle.value_);
     if (it == materials_.end()) {
-        ::vulchovy::rhi::detail::log(::vulchovy::rhi::LogLevel::Error, "Invalid material handle: {}", handle.value_);
+        rhi::log::error("Invalid material handle: {}", handle.value_);
         throw std::invalid_argument("Invalid material handle");
     }
     it->second = material;
-    ::vulchovy::rhi::detail::log(::vulchovy::rhi::LogLevel::Trace, "Updated material {}", handle.value_);
+    rhi::log::trace("Updated material {}", handle.value_);
 }
 
 void ResourceManager::destroy_material(MaterialHandle material) {
-    rhi::detail::LogScope log_scope(&log_);
     if (materials_.erase(material.value_) == 0) {
-        ::vulchovy::rhi::detail::log(::vulchovy::rhi::LogLevel::Error, "Invalid material handle: {}", material.value_);
+        rhi::log::error("Invalid material handle: {}", material.value_);
         throw std::invalid_argument("Invalid material handle");
     }
-    ::vulchovy::rhi::detail::log(::vulchovy::rhi::LogLevel::Debug, "Destroyed material {}", material.value_);
+    rhi::log::debug("Destroyed material {}", material.value_);
 }
 
 const Material* ResourceManager::find_material(MaterialHandle handle) const {
@@ -87,7 +80,6 @@ const Material* ResourceManager::find_material(MaterialHandle handle) const {
 }
 
 TextureHandle ResourceManager::create_texture(const TextureData& texture) {
-    rhi::detail::LogScope log_scope(&log_);
     if (texture.width_ == 0 || texture.height_ == 0) {
         throw std::invalid_argument("Texture dimensions must be non-zero");
     }
@@ -111,17 +103,16 @@ TextureHandle ResourceManager::create_texture(const TextureData& texture) {
 
     TextureHandle handle{ next_resource_id() };
     textures_.emplace(handle.value_, std::make_unique<rhi::gl::Texture>(std::move(image), std::move(sampler)));
-    ::vulchovy::rhi::detail::log(::vulchovy::rhi::LogLevel::Debug, "Created texture {} ({}x{})", handle.value_, texture.width_, texture.height_);
+    rhi::log::debug("Created texture {} ({}x{})", handle.value_, texture.width_, texture.height_);
     return handle;
 }
 
 void ResourceManager::destroy_texture(TextureHandle texture) {
-    rhi::detail::LogScope log_scope(&log_);
     if (textures_.erase(texture.value_) == 0) {
-        ::vulchovy::rhi::detail::log(::vulchovy::rhi::LogLevel::Error, "Invalid texture handle: {}", texture.value_);
+        rhi::log::error("Invalid texture handle: {}", texture.value_);
         throw std::invalid_argument("Invalid texture handle");
     }
-    ::vulchovy::rhi::detail::log(::vulchovy::rhi::LogLevel::Debug, "Destroyed texture {}", texture.value_);
+    rhi::log::debug("Destroyed texture {}", texture.value_);
 }
 
 const rhi::gl::Texture* ResourceManager::find_texture(TextureHandle handle) const {

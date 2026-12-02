@@ -68,7 +68,7 @@ void Image::set_data(const void* pixels, std::uint32_t mip_level) {
 
 void Image::generate_mipmaps() {
     if (mip_levels_ <= 1) {
-        ::vulchovy::rhi::detail::log(::vulchovy::rhi::LogLevel::Warning, "Image::generate_mipmaps called with a single mip level");
+        rhi::log::warning("Image::generate_mipmaps called with a single mip level");
         return;
     }
     glGenerateTextureMipmap(id_);

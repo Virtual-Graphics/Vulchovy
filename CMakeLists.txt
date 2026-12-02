@@ -30,6 +30,7 @@ configure_file(
 )
 
 add_library(vulchovy STATIC
+    src/rhi/log.cpp
     src/rhi/opengl/command.cpp
     src/rhi/opengl/render_target.cpp
     src/rhi/opengl/image.cpp

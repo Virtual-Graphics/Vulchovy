@@ -14,7 +14,7 @@ Include Vulchovy with `add_subdirectory()` and link `vulchovy::render`. The libr
 ## Integrate
 
 1. Create and activate an OpenGL context with your window library.
-2. Call `vulchovy::rhi::gl::create_device()` from `rhi/opengl/device.h` with the host's GL procedure lookup callback. You can also supply a log callback in `DeviceOptions`.
+2. Call `vulchovy::rhi::gl::create_device()` from `rhi/opengl/device.h` with the host's GL procedure lookup callback. Optionally install a `vulchovy::rhi::Logger` with `vulchovy::rhi::set_logger()` before creating the device; without one, logging is a no-op.
 3. Construct `vulchovy::render::Renderer` with the device. Create resources and submit `RenderData` to a device-created render target or to the host's default framebuffer.
 4. Release renderers and render targets before the device. Keep the GL context current until they are all destroyed. The current GL backend supports one active device per process.
 

@@ -65,7 +65,7 @@ void ShadowPass::ensure_target(std::uint32_t map_size) {
 
     target_ = std::make_unique<rhi::gl::OpenGLRenderTarget>(spec);
     rhi::gl::set_object_label(GL_TEXTURE, target_->depth()->image().id(), "shadow map");
-    ::vulchovy::rhi::detail::log(::vulchovy::rhi::LogLevel::Debug, "Shadow map created: {}x{}", map_size, map_size);
+    rhi::log::debug("Shadow map created: {}x{}", map_size, map_size);
 }
 
 void ShadowPass::prepare(PassContext& ctx) {

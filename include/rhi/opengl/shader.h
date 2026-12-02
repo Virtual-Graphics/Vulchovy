@@ -17,15 +17,13 @@ public:
         Compute        = GL_COMPUTE_SHADER,
     };
 
-    Shader(Type type, const std::string& source) : Object([](GLuint id){ glDeleteShader(id);}){
-        compile(type, source);
+    Shader(Type type, const std::string& source) : Object([](GLuint id) { glDeleteShader(id); }) { compile(type, source); }
+
+    Shader(Type type, const std::filesystem::path& path) : Shader(type, read_file(path.string())) {
+        rhi::log::debug("Compiled {} shader: {}", type_name(type), path.string());
     }
 
-    Shader(Type type, const std::filesystem::path& path) : Shader(type,read_file(path.string())) {
-        ::vulchovy::rhi::detail::log(::vulchovy::rhi::LogLevel::Debug, "Compiled {} shader: {}", type_name(type), path.string());
-    }
-
-    Shader(Type type, const char* source) : Shader(type,std::string(source)) {}
+    Shader(Type type, const char* source) : Shader(type, std::string(source)) {}
 
 private:
 
@@ -43,7 +41,7 @@ private:
         glGetShaderiv(id_, GL_COMPILE_STATUS, &ok);
         if (ok == GL_FALSE) {
             const std::string log = info_log(id_);
-            ::vulchovy::rhi::detail::log(::vulchovy::rhi::LogLevel::Error, "Shader compile failed:\n{}", log);
+            rhi::log::error("Shader compile failed:\n{}", log);
             throw std::runtime_error("Shader compilation failed");
         }
     }
@@ -70,10 +68,10 @@ private:
         return "unknown";
     }
 
-    static std::string read_file(const std::string& path){
+    static std::string read_file(const std::string& path) {
         std::ifstream file(path, std::ios::binary);
         if (!file.is_open()) {
-            ::vulchovy::rhi::detail::log(::vulchovy::rhi::LogLevel::Error, "Could not open shader file: {}", path);
+            rhi::log::error("Could not open shader file: {}", path);
             throw std::runtime_error("Cant open shader file :" + path);
         }
         std::ostringstream oss;

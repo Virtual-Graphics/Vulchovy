@@ -4,7 +4,6 @@
 #include "render/resources/mesh_data.h"
 #include "render/resources/resources_handle.h"
 #include "render/resources/texture_data.h"
-#include "rhi/device.h"
 
 #include <cstdint>
 #include <memory>
@@ -21,7 +20,7 @@ class MeshGPU;
 // Owns the GPU-side mesh, material, and texture caches for a Renderer.
 class ResourceManager {
 public:
-    explicit ResourceManager(const rhi::LogSink& log);
+    ResourceManager();
     ~ResourceManager();
 
     ResourceManager(const ResourceManager&)            = delete;
@@ -41,7 +40,6 @@ public:
     const rhi::gl::Texture* find_texture(TextureHandle handle) const;
 
 private:
-    const rhi::LogSink& log_;
     std::unordered_map<std::uint64_t, std::unique_ptr<MeshGPU>> meshes_;
     std::unordered_map<std::uint64_t, Material> materials_;
     std::unordered_map<std::uint64_t, std::unique_ptr<rhi::gl::Texture>> textures_;

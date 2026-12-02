@@ -22,7 +22,7 @@ public:
         std::optional<Sampler::Spec> depth_sampler;
     };
 
-    explicit OpenGLRenderTarget(const Spec& spec, const Device* owner = nullptr, const LogSink* log = nullptr);
+    explicit OpenGLRenderTarget(const Spec& spec, const Device* owner = nullptr);
 
     void resize(std::uint32_t width, std::uint32_t height) override;
 
@@ -47,7 +47,6 @@ private:
 
     Spec spec_;
     const Device* owner_;
-    const LogSink* log_;
     std::unique_ptr<Texture> color_;
     std::unique_ptr<Texture> depth_;
     FrameBuffer frame_buffer_;

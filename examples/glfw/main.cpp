@@ -2,6 +2,7 @@
 #include <GLFW/glfw3.h>
 #include <glad/glad.h>
 
+#include "rhi/log.h"
 #include "rhi/opengl/device.h"
 #include "render/renderer.h"
 
@@ -15,11 +16,10 @@ namespace {
 
 void run(GLFWwindow* window, bool smoke_test) {
     glfwMakeContextCurrent(window);
-    auto device = vulchovy::rhi::gl::create_device(glfwGetProcAddress, {
-        .log = [](vulchovy::rhi::LogLevel level, std::string_view message) {
-            if (level >= vulchovy::rhi::LogLevel::Info) std::clog << message << '\n';
-        },
-    });
+    vulchovy::rhi::set_logger(vulchovy::rhi::Logger{ [](vulchovy::rhi::LogLevel level, std::string_view message) {
+        if (level >= vulchovy::rhi::LogLevel::Info) std::clog << message << '\n';
+    } });
+    auto device = vulchovy::rhi::gl::create_device(glfwGetProcAddress);
     vulchovy::render::Renderer renderer(*device);
     const auto mesh = renderer.create_mesh({
         .vertices_ = {

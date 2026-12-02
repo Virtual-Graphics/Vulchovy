@@ -12,7 +12,7 @@
 namespace vulchovy::rhi::gl{
 class Program : public Object {
 public:
-    Program() : Object([](GLuint id){ glDeleteProgram(id); }) {
+    Program() : Object([](GLuint id) { glDeleteProgram(id); }) {
         id_ = glCreateProgram();
     }
 
@@ -32,10 +32,10 @@ public:
         glGetProgramiv(id_, GL_LINK_STATUS, &ok);
         if (ok == GL_FALSE) {
             const std::string log = info_log(id_);
-            ::vulchovy::rhi::detail::log(::vulchovy::rhi::LogLevel::Error, "Program link failed:\n{}", log);
+            rhi::log::error("Program link failed:\n{}", log);
             throw std::runtime_error("Program link failed");
         }
-        ::vulchovy::rhi::detail::log(::vulchovy::rhi::LogLevel::Debug, "Linked program {}", id_);
+        rhi::log::debug("Linked program {}", id_);
     }
 
     void use() const { glUseProgram(id_); }
@@ -44,7 +44,7 @@ public:
     void bind_uniform_block(const char* name, std::uint32_t binding) {
         const GLuint index = glGetUniformBlockIndex(id_, name);
         if (index == GL_INVALID_INDEX) {
-            ::vulchovy::rhi::detail::log(::vulchovy::rhi::LogLevel::Error, "uniform block not found: {}", name);
+            rhi::log::error("uniform block not found: {}", name);
             return;
         }
         glUniformBlockBinding(id_, index, binding);

@@ -13,8 +13,7 @@ bool is_depth_format(Image::Format format) {
 
 } // namespace
 
-OpenGLRenderTarget::OpenGLRenderTarget(const Spec& spec, const Device* owner, const LogSink* log)
-        : spec_(spec), owner_(owner), log_(log) {
+OpenGLRenderTarget::OpenGLRenderTarget(const Spec& spec, const Device* owner) : spec_(spec), owner_(owner) {
     if (spec_.width == 0 || spec_.height == 0) {
         throw std::invalid_argument("OpenGLRenderTarget size must be non-zero");
     }
@@ -61,13 +60,11 @@ void OpenGLRenderTarget::clear_depth(float depth) const {
 }
 
 void OpenGLRenderTarget::create() {
-    detail::LogScope log_scope(log_);
     color_.reset();
     depth_.reset();
 
     if (spec_.color_format) {
-        color_ = std::make_unique<Texture>(Image(*spec_.color_format, spec_.width, spec_.height),
-                Sampler(spec_.sampler));
+        color_ = std::make_unique<Texture>(Image(*spec_.color_format, spec_.width, spec_.height), Sampler(spec_.sampler));
         frame_buffer_.attach_color(color_->image());
         frame_buffer_.set_draw_buffers({ 0 });
     } else {
@@ -76,8 +73,7 @@ void OpenGLRenderTarget::create() {
 
     if (spec_.depth_format) {
         const Sampler::Spec depth_sampler = spec_.depth_sampler.value_or(spec_.sampler);
-        depth_ = std::make_unique<Texture>(Image(*spec_.depth_format, spec_.width, spec_.height),
-                Sampler(depth_sampler));
+        depth_ = std::make_unique<Texture>(Image(*spec_.depth_format, spec_.width, spec_.height), Sampler(depth_sampler));
         if (*spec_.depth_format == Image::Format::Depth24Stencil8) {
             frame_buffer_.attach_depth_stencil(depth_->image());
         } else {
@@ -87,17 +83,16 @@ void OpenGLRenderTarget::create() {
 
     if (!frame_buffer_.complete()) {
         const GLenum status = frame_buffer_.status();
-        ::vulchovy::rhi::detail::log(::vulchovy::rhi::LogLevel::Error, "OpenGLRenderTarget incomplete: {} ({}x{})", FrameBuffer::status_name(status),
-                spec_.width, spec_.height);
+        rhi::log::error("OpenGLRenderTarget incomplete: {} ({}x{})", FrameBuffer::status_name(status), spec_.width, spec_.height);
         throw std::runtime_error("OpenGLRenderTarget framebuffer incomplete");
     }
 
     if (!created_before_) {
-        ::vulchovy::rhi::detail::log(::vulchovy::rhi::LogLevel::Info, "OpenGLRenderTarget created: {}x{} (color: {}, depth: {})", spec_.width, spec_.height,
-                spec_.color_format ? "on" : "off", spec_.depth_format ? "on" : "off");
+        rhi::log::info("OpenGLRenderTarget created: {}x{} (color: {}, depth: {})", spec_.width, spec_.height,
+                       spec_.color_format ? "on" : "off", spec_.depth_format ? "on" : "off");
         created_before_ = true;
     } else {
-        ::vulchovy::rhi::detail::log(::vulchovy::rhi::LogLevel::Debug, "OpenGLRenderTarget resized: {}x{}", spec_.width, spec_.height);
+        rhi::log::debug("OpenGLRenderTarget resized: {}x{}", spec_.width, spec_.height);
     }
 }
 

@@ -3,21 +3,10 @@
 #include "rhi/render_target.h"
 
 #include <cstdint>
-#include <functional>
 #include <glm/vec4.hpp>
 #include <memory>
-#include <string_view>
 
 namespace vulchovy::rhi {
-
-enum class LogLevel { Trace, Debug, Info, Warning, Error };
-
-// The message is valid only during the callback.
-using LogSink = std::function<void(LogLevel, std::string_view)>;
-
-struct DeviceOptions {
-    LogSink log;
-};
 
 struct DeviceLimits {
     std::uint32_t max_texture_size = 0;
@@ -30,7 +19,6 @@ class Device {
 public:
     virtual ~Device() = default;
     virtual const DeviceLimits& limits() const = 0;
-    virtual const LogSink& log_sink() const = 0;
     virtual std::unique_ptr<RenderTarget> create_render_target(const RenderTarget::Spec& spec) = 0;
 
     // Makes the host's default framebuffer current at the given size.

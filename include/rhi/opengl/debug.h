@@ -33,34 +33,33 @@ inline const char* debug_type_str(GLenum type) {
 }
 
 inline void GLAPIENTRY debug_message_callback(GLenum source, GLenum type, GLuint id,
-        GLenum severity, GLsizei /*length*/, const GLchar* message, const void* user_param) noexcept {
-    detail::LogScope log_scope(static_cast<const LogSink*>(user_param));
+        GLenum severity, GLsizei /*length*/, const GLchar* message, const void* /*user_param*/) noexcept {
     const char* src = debug_source_str(source);
     const char* typ = debug_type_str(type);
 
     switch (severity) {
     case GL_DEBUG_SEVERITY_HIGH:
-        ::vulchovy::rhi::detail::log(::vulchovy::rhi::LogLevel::Error, "[GL] {} | {} | id={} | {}", src, typ, id, message);
+        rhi::log::error("[GL] {} | {} | id={} | {}", src, typ, id, message);
         break;
     case GL_DEBUG_SEVERITY_MEDIUM:
-        ::vulchovy::rhi::detail::log(::vulchovy::rhi::LogLevel::Warning, "[GL] {} | {} | id={} | {}", src, typ, id, message);
+        rhi::log::warning("[GL] {} | {} | id={} | {}", src, typ, id, message);
         break;
     case GL_DEBUG_SEVERITY_LOW:
-        ::vulchovy::rhi::detail::log(::vulchovy::rhi::LogLevel::Info, "[GL] {} | {} | id={} | {}", src, typ, id, message);
+        rhi::log::info("[GL] {} | {} | id={} | {}", src, typ, id, message);
         break;
     case GL_DEBUG_SEVERITY_NOTIFICATION:
-        ::vulchovy::rhi::detail::log(::vulchovy::rhi::LogLevel::Debug, "[GL] {} | {} | id={} | {}", src, typ, id, message);
+        rhi::log::debug("[GL] {} | {} | id={} | {}", src, typ, id, message);
         break;
     default:
-        ::vulchovy::rhi::detail::log(::vulchovy::rhi::LogLevel::Trace, "[GL] {} | {} | id={} | {}", src, typ, id, message);
+        rhi::log::trace("[GL] {} | {} | id={} | {}", src, typ, id, message);
         break;
     }
 }
 
-inline void init_debug_output(const LogSink& log) {
+inline void init_debug_output() {
     glEnable(GL_DEBUG_OUTPUT);
     glEnable(GL_DEBUG_OUTPUT_SYNCHRONOUS);
-    glDebugMessageCallback(debug_message_callback, &log);
+    glDebugMessageCallback(debug_message_callback, nullptr);
     glDebugMessageControl(GL_DONT_CARE, GL_DONT_CARE, GL_DEBUG_SEVERITY_NOTIFICATION, 0, nullptr, GL_FALSE);
 }
 
