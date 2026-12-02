@@ -8,13 +8,6 @@
 #include <memory>
 #include <string_view>
 
-namespace vulchovy::render {
-class Renderer;
-namespace detail {
-class RendererBackend;
-}
-}
-
 namespace vulchovy::rhi {
 
 enum class LogLevel { Trace, Debug, Info, Warning, Error };
@@ -37,6 +30,7 @@ class Device {
 public:
     virtual ~Device() = default;
     virtual const DeviceLimits& limits() const = 0;
+    virtual const LogSink& log_sink() const = 0;
     virtual std::unique_ptr<RenderTarget> create_render_target(const RenderTarget::Spec& spec) = 0;
 
     // Makes the host's default framebuffer current at the given size.
@@ -45,10 +39,6 @@ public:
     virtual void clear_default_framebuffer(const glm::vec4& color) = 0;
     // Drops cached pipeline state after the host has changed backend state directly.
     virtual void invalidate_pipeline_state() = 0;
-
-private:
-    friend class render::Renderer;
-    virtual std::unique_ptr<render::detail::RendererBackend> create_renderer() = 0;
 };
 
 } // namespace vulchovy::rhi

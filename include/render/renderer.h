@@ -13,10 +13,6 @@ class RenderTarget;
 }
 
 namespace vulchovy::render {
-namespace detail {
-class RendererBackend;
-}
-
 
 class Renderer {
 public:
@@ -34,7 +30,9 @@ public:
     void destroy_texture(TextureHandle texture);
 
     void render(const RenderData& data, rhi::RenderTarget* target = nullptr);
+
 private:
-    std::unique_ptr<detail::RendererBackend> backend_;
+    struct Impl;
+    std::unique_ptr<Impl> impl_;
 };
 }

@@ -5,7 +5,6 @@
 #include "rhi/opengl/render_target.h"
 #include "rhi/log.h"
 #include "rhi/opengl/pipeline_state.h"
-#include "render/opengl/renderer.h"
 
 #include <algorithm>
 #include <atomic>
@@ -61,6 +60,7 @@ public:
     }
 
     const DeviceLimits& limits() const override { return limits_; }
+    const LogSink& log_sink() const override { return log_; }
 
     std::unique_ptr<RenderTarget> create_render_target(const RenderTarget::Spec& spec) override {
         return std::make_unique<OpenGLRenderTarget>(
@@ -80,10 +80,6 @@ public:
     void invalidate_pipeline_state() override { PipelineState::reset_cache(); }
 
 private:
-    std::unique_ptr<render::detail::RendererBackend> create_renderer() override {
-        return render::detail::create_opengl_renderer(*this, log_);
-    }
-
     LogSink log_;
     DeviceLimits limits_;
 };

@@ -37,13 +37,12 @@ add_library(vulchovy STATIC
     src/rhi/opengl/pipeline_state.cpp
     src/rhi/opengl/sampler.cpp
     src/render/camera.cpp
-    src/render/opengl/opengl_renderer.cpp
     src/render/renderer.cpp
-    src/render/opengl/pipeline/forward_pass.cpp
-    src/render/opengl/pipeline/pass.cpp
-    src/render/opengl/pipeline/pipeline.cpp
-    src/render/opengl/pipeline/shadow_pass.cpp
-    src/render/opengl/pipeline/sprite_pass.cpp
+    src/render/pipeline/forward_pass.cpp
+    src/render/pipeline/pass.cpp
+    src/render/pipeline/pipeline.cpp
+    src/render/pipeline/shadow_pass.cpp
+    src/render/pipeline/sprite_pass.cpp
 )
 add_library(vulchovy::render ALIAS vulchovy)
 target_compile_features(vulchovy PUBLIC cxx_std_23)

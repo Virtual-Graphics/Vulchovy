@@ -1,6 +1,6 @@
 #pragma once
 #include "rhi/opengl/uniform_buffer.h"
-#include "render/opengl/pipeline/pass.h"
+#include "render/pipeline/pass.h"
 #include "render/resources/material.h"
 
 namespace vulchovy::rhi::gl {

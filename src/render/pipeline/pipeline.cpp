@@ -1,11 +1,11 @@
-#include "render/opengl/pipeline/pipeline.h"
+#include "render/pipeline/pipeline.h"
 
 
 #include "rhi/opengl/command.h"
 #include "rhi/opengl/debug.h"
-#include "render/opengl/pipeline/forward_pass.h"
-#include "render/opengl/pipeline/shadow_pass.h"
-#include "render/opengl/pipeline/sprite_pass.h"
+#include "render/pipeline/forward_pass.h"
+#include "render/pipeline/shadow_pass.h"
+#include "render/pipeline/sprite_pass.h"
 #include "render/render_data.h"
 
 namespace vulchovy::render {

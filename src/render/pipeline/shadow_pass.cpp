@@ -1,11 +1,11 @@
-#include "render/opengl/pipeline/shadow_pass.h"
+#include "render/pipeline/shadow_pass.h"
 
 #include "rhi/log.h"
 #include "rhi/opengl/command.h"
 #include "rhi/opengl/debug.h"
 #include "rhi/opengl/render_target.h"
 #include "render/render_data.h"
-#include "render/opengl/mesh_gpu.h"
+#include "render/resources/mesh_gpu.h"
 #include "render/shaders/embedded_shaders.h"
 #include <glm/gtc/matrix_transform.hpp>
 

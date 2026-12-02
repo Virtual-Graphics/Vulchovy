@@ -1,4 +1,4 @@
-#include "render/opengl/pipeline/pass.h"
+#include "render/pipeline/pass.h"
 
 #include "rhi/log.h"
 #include "rhi/opengl/command.h"

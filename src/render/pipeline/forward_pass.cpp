@@ -1,11 +1,11 @@
-#include "render/opengl/pipeline/forward_pass.h"
+#include "render/pipeline/forward_pass.h"
 
 #include "rhi/opengl/command.h"
 #include "rhi/opengl/render_target.h"
 #include "rhi/opengl/texture.h"
 #include "rhi/opengl/vertex_array.h"
 #include "render/render_data.h"
-#include "render/opengl/mesh_gpu.h"
+#include "render/resources/mesh_gpu.h"
 #include "render/shaders/embedded_shaders.h"
 
 namespace vulchovy::render {

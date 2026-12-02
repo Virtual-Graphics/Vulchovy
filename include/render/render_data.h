@@ -1,7 +1,6 @@
 #pragma once
 #include "glm/ext/matrix_float4x4.hpp"
 #include "render/camera.h"
-#include "render/render_item_kind.h"
 #include "render/resources/resources_handle.h"
 
 #include <cstdint>
@@ -10,6 +9,11 @@
 #include <vector>
 
 namespace vulchovy::render {
+
+enum class RenderItemKind : std::uint8_t {
+    Mesh,
+    Sprite,
+};
 
 struct DirectionalLightShadow {
     bool enabled_ = true;

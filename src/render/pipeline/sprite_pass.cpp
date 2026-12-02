@@ -1,4 +1,4 @@
-#include "render/opengl/pipeline/sprite_pass.h"
+#include "render/pipeline/sprite_pass.h"
 
 #include "rhi/opengl/command.h"
 #include "rhi/opengl/render_target.h"

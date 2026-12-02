@@ -1,5 +1,5 @@
 #pragma once
-#include "render/opengl/pipeline/pass.h"
+#include "render/pipeline/pass.h"
 #include <memory>
 #include <vector>
 

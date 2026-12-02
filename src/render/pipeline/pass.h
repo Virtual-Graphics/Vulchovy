@@ -1,7 +1,7 @@
 #pragma once
 #include "rhi/opengl/pipeline_state.h"
 #include "rhi/opengl/program.h"
-#include "render/render_item_kind.h"
+#include "render/render_data.h"
 #include <cstdint>
 #include <glm/glm.hpp>
 

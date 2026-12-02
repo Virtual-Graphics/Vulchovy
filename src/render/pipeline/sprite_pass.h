@@ -4,7 +4,7 @@
 #include "rhi/opengl/uniform_buffer.h"
 #include "rhi/opengl/vertex_array.h"
 #include "rhi/opengl/vertex_buffer.h"
-#include "render/opengl/pipeline/pass.h"
+#include "render/pipeline/pass.h"
 
 #include <memory>
 
