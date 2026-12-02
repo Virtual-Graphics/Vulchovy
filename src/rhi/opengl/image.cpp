@@ -5,7 +5,7 @@
 #include <bit>
 #include <stdexcept>
 
-namespace vulchovy::rhi {
+namespace vulchovy::rhi::gl {
 
 namespace {
 

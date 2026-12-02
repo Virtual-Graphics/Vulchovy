@@ -3,7 +3,7 @@
 #include <glad/glad.h>
 #include <vector>
 
-namespace vulchovy::rhi{
+namespace vulchovy::rhi::gl{
 class IndexBuffer : public Buffer{
 public:
     enum class Type{

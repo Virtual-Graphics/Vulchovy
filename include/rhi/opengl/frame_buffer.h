@@ -7,7 +7,7 @@
 #include <glm/gtc/type_ptr.hpp>
 #include <vector>
 
-namespace vulchovy::rhi {
+namespace vulchovy::rhi::gl {
 
 class FrameBuffer : public Object {
 public:
@@ -88,4 +88,4 @@ public:
     }
 };
 
-} // namespace vulchovy::rhi
+} // namespace vulchovy::rhi::gl

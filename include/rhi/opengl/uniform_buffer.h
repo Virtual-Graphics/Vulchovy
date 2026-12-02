@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <glad/glad.h>
 
-namespace vulchovy::rhi {
+namespace vulchovy::rhi::gl {
 
 class UniformBuffer : public Buffer {
 public:

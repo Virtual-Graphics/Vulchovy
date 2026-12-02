@@ -6,7 +6,7 @@
 #include <cstddef>
 #include <glad/glad.h>
 
-namespace vulchovy::rhi {
+namespace vulchovy::rhi::gl {
 
 class VertexArray : public Object {
 public:

@@ -3,9 +3,9 @@
 #include "render/opengl/pipeline/pass.h"
 #include "render/resources/material.h"
 
-namespace vulchovy::rhi {
+namespace vulchovy::rhi::gl {
 class OpenGLRenderTarget;
-} // namespace vulchovy::rhi
+} // namespace vulchovy::rhi::gl
 
 namespace vulchovy::render {
 
@@ -22,7 +22,7 @@ public:
 private:
     void set_light(const RenderData& data);
 
-    rhi::UniformBuffer camera_ubo_;
+    rhi::gl::UniformBuffer camera_ubo_;
 };
 
 } // namespace vulchovy::render

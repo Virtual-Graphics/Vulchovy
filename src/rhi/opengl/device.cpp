@@ -12,7 +12,7 @@
 #include <stdexcept>
 #include <utility>
 
-namespace vulchovy::rhi::opengl {
+namespace vulchovy::rhi::gl {
 namespace {
 
 std::atomic_bool device_active = false;
@@ -102,4 +102,4 @@ std::unique_ptr<Device> create_device(ProcLoader load_proc, DeviceOptions option
     }
 }
 
-} // namespace vulchovy::rhi::opengl
+} // namespace vulchovy::rhi::gl

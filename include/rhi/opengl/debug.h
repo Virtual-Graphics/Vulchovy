@@ -3,7 +3,7 @@
 
 #include "rhi/log.h"
 
-namespace vulchovy::rhi {
+namespace vulchovy::rhi::gl {
 
 inline const char* debug_source_str(GLenum source) {
     switch (source) {
@@ -80,4 +80,4 @@ inline void set_object_label(GLenum identifier, GLuint id, const char* label) {
     glObjectLabel(identifier, id, -1, label);
 }
 
-} // namespace vulchovy::rhi
+} // namespace vulchovy::rhi::gl

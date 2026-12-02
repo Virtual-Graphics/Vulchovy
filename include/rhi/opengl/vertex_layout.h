@@ -4,7 +4,7 @@
 #include <initializer_list>
 #include <vector>
 
-namespace vulchovy::rhi {
+namespace vulchovy::rhi::gl {
 
 struct VertexAttribute {
     std::uint32_t location;

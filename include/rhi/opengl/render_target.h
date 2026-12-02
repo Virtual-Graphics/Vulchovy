@@ -8,7 +8,7 @@
 #include <memory>
 #include <optional>
 
-namespace vulchovy::rhi {
+namespace vulchovy::rhi::gl {
 
 class OpenGLRenderTarget final : public RenderTarget {
 public:
@@ -56,4 +56,4 @@ private:
 
 const OpenGLRenderTarget& require_opengl_target(const RenderTarget& target);
 
-} // namespace vulchovy::rhi
+} // namespace vulchovy::rhi::gl

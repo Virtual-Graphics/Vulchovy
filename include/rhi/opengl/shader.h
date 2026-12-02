@@ -8,7 +8,7 @@
 #include <stdexcept>
 #include <filesystem>
 
-namespace vulchovy::rhi{
+namespace vulchovy::rhi::gl{
 class Shader : public Object{
 public:
     enum class Type {

@@ -3,9 +3,9 @@
 #include <cstdint>
 #include <memory>
 
-namespace vulchovy::rhi {
+namespace vulchovy::rhi::gl {
 class OpenGLRenderTarget;
-} // namespace vulchovy::rhi
+} // namespace vulchovy::rhi::gl
 
 namespace vulchovy::render {
 
@@ -24,7 +24,7 @@ public:
 private:
     void ensure_target(std::uint32_t map_size);
 
-    std::unique_ptr<rhi::OpenGLRenderTarget> target_;
+    std::unique_ptr<rhi::gl::OpenGLRenderTarget> target_;
     std::uint32_t map_size_ = 0;
 };
 

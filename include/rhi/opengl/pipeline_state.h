@@ -3,7 +3,7 @@
 #include <glad/glad.h>
 #include <glm/glm.hpp>
 
-namespace vulchovy::rhi {
+namespace vulchovy::rhi::gl {
 
 class PipelineState {
 public:
@@ -81,4 +81,4 @@ private:
     Spec spec_;
 };
 
-} // namespace vulchovy::rhi
+} // namespace vulchovy::rhi::gl

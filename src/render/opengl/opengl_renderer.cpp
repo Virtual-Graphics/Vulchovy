@@ -41,7 +41,7 @@ private:
     const rhi::LogSink& log_;
     std::unordered_map<std::uint64_t, std::unique_ptr<MeshGPU>> meshes_;
     std::unordered_map<std::uint64_t, Material> materials_;
-    std::unordered_map<std::uint64_t, std::unique_ptr<rhi::Texture>> textures_;
+    std::unordered_map<std::uint64_t, std::unique_ptr<rhi::gl::Texture>> textures_;
     Pipeline pipeline_;
 };
 
@@ -121,12 +121,12 @@ TextureHandle OpenGLRenderer::create_texture(const TextureData& texture) {
         throw std::invalid_argument("Texture pixel data has an invalid size");
     }
 
-    rhi::Image image(rhi::Image::Format::RGBA8, texture.width_, texture.height_, 1);
+    rhi::gl::Image image(rhi::gl::Image::Format::RGBA8, texture.width_, texture.height_, 1);
     image.set_data(texture.pixels_.data());
-    rhi::Sampler sampler(rhi::Sampler::Spec::clamp_to_edge());
+    rhi::gl::Sampler sampler(rhi::gl::Sampler::Spec::clamp_to_edge());
 
     TextureHandle handle{ next_resource_id() };
-    textures_.emplace(handle.value_, std::make_unique<rhi::Texture>(std::move(image), std::move(sampler)));
+    textures_.emplace(handle.value_, std::make_unique<rhi::gl::Texture>(std::move(image), std::move(sampler)));
     ::vulchovy::rhi::detail::log(::vulchovy::rhi::LogLevel::Debug, "Created texture {} ({}x{})", handle.value_, texture.width_, texture.height_);
     return handle;
 }
@@ -143,8 +143,8 @@ void OpenGLRenderer::destroy_texture(TextureHandle texture) {
 void OpenGLRenderer::render(const RenderData& data, rhi::RenderTarget* target) {
     rhi::detail::LogScope log_scope(&log_);
 
-    rhi::DebugScope scope("Renderer::render");
-    auto* render_target = dynamic_cast<rhi::OpenGLRenderTarget*>(target);
+    rhi::gl::DebugScope scope("Renderer::render");
+    auto* render_target = dynamic_cast<rhi::gl::OpenGLRenderTarget*>(target);
     if (target && (!render_target || render_target->owner() != &device_)) {
         throw std::invalid_argument("Render target belongs to a different device");
     }
@@ -153,7 +153,7 @@ void OpenGLRenderer::render(const RenderData& data, rhi::RenderTarget* target) {
     items.reserve(data.items_.size());
     for (const auto& item: data.items_) {
         if (item.kind_ == RenderItemKind::Sprite) {
-            const rhi::Texture* texture = nullptr;
+            const rhi::gl::Texture* texture = nullptr;
             if (item.sprite_.texture_.value_ != 0) {
                 const auto found = textures_.find(item.sprite_.texture_.value_);
                 if (found == textures_.end()) {

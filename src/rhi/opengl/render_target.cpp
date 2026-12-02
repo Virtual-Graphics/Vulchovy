@@ -3,7 +3,7 @@
 #include "rhi/log.h"
 #include <stdexcept>
 
-namespace vulchovy::rhi {
+namespace vulchovy::rhi::gl {
 
 namespace {
 
@@ -107,4 +107,4 @@ const OpenGLRenderTarget& require_opengl_target(const RenderTarget& target) {
     return *opengl_target;
 }
 
-} // namespace vulchovy::rhi
+} // namespace vulchovy::rhi::gl

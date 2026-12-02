@@ -53,18 +53,18 @@ void ShadowPass::ensure_target(std::uint32_t map_size) {
 
     map_size_ = map_size;
 
-    rhi::OpenGLRenderTarget::Spec spec;
+    rhi::gl::OpenGLRenderTarget::Spec spec;
     spec.width = map_size;
     spec.height = map_size;
     spec.color_format = std::nullopt;
-    spec.depth_format = rhi::Image::Format::Depth32F;
+    spec.depth_format = rhi::gl::Image::Format::Depth32F;
 
-    rhi::Sampler::Spec depth_sampler = rhi::Sampler::Spec::clamp_to_edge();
-    depth_sampler.compare_func = rhi::CompareFunc::LessEqual;
+    rhi::gl::Sampler::Spec depth_sampler = rhi::gl::Sampler::Spec::clamp_to_edge();
+    depth_sampler.compare_func = rhi::gl::CompareFunc::LessEqual;
     spec.depth_sampler = depth_sampler;
 
-    target_ = std::make_unique<rhi::OpenGLRenderTarget>(spec);
-    rhi::set_object_label(GL_TEXTURE, target_->depth()->image().id(), "shadow map");
+    target_ = std::make_unique<rhi::gl::OpenGLRenderTarget>(spec);
+    rhi::gl::set_object_label(GL_TEXTURE, target_->depth()->image().id(), "shadow map");
     ::vulchovy::rhi::detail::log(::vulchovy::rhi::LogLevel::Debug, "Shadow map created: {}x{}", map_size, map_size);
 }
 
@@ -86,7 +86,7 @@ void ShadowPass::draw(PassContext& ctx, const DrawItem& item) {
     if (item.kind_ != RenderItemKind::Mesh) return;
 
     program_.set("u_model", item.world_transform_);
-    rhi::Command::draw_indexed(item.mesh_->vertex_array());
+    rhi::gl::Command::draw_indexed(item.mesh_->vertex_array());
 }
 
 void ShadowPass::finish(PassContext& ctx) {}

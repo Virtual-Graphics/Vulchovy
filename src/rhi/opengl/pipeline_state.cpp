@@ -1,6 +1,6 @@
 #include "rhi/opengl/pipeline_state.h"
 
-namespace vulchovy::rhi {
+namespace vulchovy::rhi::gl {
 
 namespace {
 
@@ -97,7 +97,7 @@ void PipelineState::apply() const {
         g_cache.depth_write = spec_.depth_write;
     }
 
-    const GLenum depth_func = vulchovy::rhi::to_gl(spec_.depth_func);
+    const GLenum depth_func = vulchovy::rhi::gl::to_gl(spec_.depth_func);
     if (full || g_cache.depth_func != depth_func) {
         glDepthFunc(depth_func);
         g_cache.depth_func = depth_func;
@@ -186,4 +186,4 @@ void PipelineState::reset_cache() {
     g_cache.valid = false;
 }
 
-} // namespace vulchovy::rhi
+} // namespace vulchovy::rhi::gl

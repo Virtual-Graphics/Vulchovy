@@ -6,7 +6,7 @@
 #include <glm/glm.hpp>
 #include <optional>
 
-namespace vulchovy::rhi {
+namespace vulchovy::rhi::gl {
 
 class Sampler : public Object {
 public:

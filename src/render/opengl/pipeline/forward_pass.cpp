@@ -28,8 +28,8 @@ void ForwardPass::prepare(PassContext& ctx) {
     if (ctx.target_ != nullptr) {
         ctx.target_->bind();
     } else {
-        rhi::OpenGLRenderTarget::unbind();
-        rhi::Command::set_viewport(static_cast<std::uint32_t>(ctx.viewport_.z), static_cast<std::uint32_t>(ctx.viewport_.w));
+        rhi::gl::OpenGLRenderTarget::unbind();
+        rhi::gl::Command::set_viewport(static_cast<std::uint32_t>(ctx.viewport_.z), static_cast<std::uint32_t>(ctx.viewport_.w));
     }
 
     bind_pipeline();
@@ -37,7 +37,7 @@ void ForwardPass::prepare(PassContext& ctx) {
     if (ctx.target_ != nullptr) {
         ctx.target_->clear(ctx.data_.environment_.clear_color_, 1.0f);
     } else {
-        rhi::Command::clear(ctx.data_.environment_.clear_color_);
+        rhi::gl::Command::clear(ctx.data_.environment_.clear_color_);
     }
 
     const CameraUBO camera_ubo{ ctx.data_.camera_.projection_ * ctx.data_.camera_.view_, glm::vec4(ctx.data_.camera_.position_, 1.0f) };
@@ -83,13 +83,13 @@ void ForwardPass::draw(PassContext& ctx, const DrawItem& item) {
     program_.set("u_diffuse", material.diffuse_);
     program_.set("u_specular", material.specular_);
     program_.set("u_shininess", material.shininess_);
-    rhi::Command::draw_indexed(item.mesh_->vertex_array());
+    rhi::gl::Command::draw_indexed(item.mesh_->vertex_array());
 }
 
 void ForwardPass::finish(PassContext& ctx) {
-    rhi::Program::unuse();
-    rhi::VertexArray::unbind();
-    rhi::OpenGLRenderTarget::unbind();
+    rhi::gl::Program::unuse();
+    rhi::gl::VertexArray::unbind();
+    rhi::gl::OpenGLRenderTarget::unbind();
 }
 
 } // namespace vulchovy::render

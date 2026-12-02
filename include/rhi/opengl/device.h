@@ -4,7 +4,7 @@
 
 #include <memory>
 
-namespace vulchovy::rhi::opengl {
+namespace vulchovy::rhi::gl {
 
 using ProcAddress = void (*)();
 using ProcLoader = ProcAddress (*)(const char*);
@@ -13,4 +13,4 @@ using ProcLoader = ProcAddress (*)(const char*);
 // The current backend supports one active device per process.
 std::unique_ptr<Device> create_device(ProcLoader load_proc, DeviceOptions options = {});
 
-} // namespace vulchovy::rhi::opengl
+} // namespace vulchovy::rhi::gl

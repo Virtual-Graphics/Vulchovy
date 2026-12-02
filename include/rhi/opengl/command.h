@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <glm/glm.hpp>
 
-namespace vulchovy::rhi {
+namespace vulchovy::rhi::gl {
 
 enum class Primitive {
     Points,
@@ -32,4 +32,4 @@ public:
     static void draw_indexed(const VertexArray& vao, Primitive primitive = Primitive::Triangles);
 };
 
-} // namespace vulchovy::rhi
+} // namespace vulchovy::rhi::gl

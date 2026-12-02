@@ -15,7 +15,7 @@ namespace {
 
 void run(GLFWwindow* window, bool smoke_test) {
     glfwMakeContextCurrent(window);
-    auto device = vulchovy::rhi::opengl::create_device(glfwGetProcAddress, {
+    auto device = vulchovy::rhi::gl::create_device(glfwGetProcAddress, {
         .log = [](vulchovy::rhi::LogLevel level, std::string_view message) {
             if (level >= vulchovy::rhi::LogLevel::Info) std::clog << message << '\n';
         },

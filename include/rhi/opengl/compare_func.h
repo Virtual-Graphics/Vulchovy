@@ -1,7 +1,7 @@
 #pragma once
 #include <glad/glad.h>
 
-namespace vulchovy::rhi {
+namespace vulchovy::rhi::gl {
 
 enum class CompareFunc {
     Never,
@@ -28,4 +28,4 @@ inline GLenum to_gl(CompareFunc func) {
     return GL_LESS;
 }
 
-} // namespace vulchovy::rhi
+} // namespace vulchovy::rhi::gl

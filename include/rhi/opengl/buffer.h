@@ -3,7 +3,7 @@
 #include <vector>
 #include <glad/glad.h>
 
-namespace vulchovy::rhi{
+namespace vulchovy::rhi::gl{
 class Buffer : public Object {
 public:
     enum class Usage {

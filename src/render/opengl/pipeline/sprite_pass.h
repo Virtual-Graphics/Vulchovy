@@ -22,11 +22,11 @@ public:
     void finish(PassContext& ctx) override;
 
 private:
-    rhi::UniformBuffer camera_ubo_;
-    rhi::VertexBuffer quad_vertices_;
-    rhi::IndexBuffer quad_indices_;
-    rhi::VertexArray quad_vertex_array_;
-    std::unique_ptr<rhi::Texture> white_texture_;
+    rhi::gl::UniformBuffer camera_ubo_;
+    rhi::gl::VertexBuffer quad_vertices_;
+    rhi::gl::IndexBuffer quad_indices_;
+    rhi::gl::VertexArray quad_vertex_array_;
+    std::unique_ptr<rhi::gl::Texture> white_texture_;
 };
 
 } // namespace vulchovy::render

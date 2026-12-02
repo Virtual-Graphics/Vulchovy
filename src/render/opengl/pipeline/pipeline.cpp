@@ -16,16 +16,16 @@ Pipeline::Pipeline() {
     passes_.push_back(std::make_unique<SpritePass>());
 }
 
-void Pipeline::render(const RenderData& data, rhi::OpenGLRenderTarget* target,
+void Pipeline::render(const RenderData& data, rhi::gl::OpenGLRenderTarget* target,
         const std::vector<DrawItem>& items) {
-    PassContext ctx{ .data_ = data, .target_ = target, .viewport_ = rhi::Command::viewport() };
+    PassContext ctx{ .data_ = data, .target_ = target, .viewport_ = rhi::gl::Command::viewport() };
 
     for (const auto& pass: passes_) {
         if (!pass->enabled(data)) {
             continue;
         }
 
-        rhi::DebugScope scope(pass->name());
+        rhi::gl::DebugScope scope(pass->name());
         pass->prepare(ctx);
         for (const DrawItem& item: items) {
             pass->draw(ctx, item);

@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <glad/glad.h>
 
-namespace vulchovy::rhi {
+namespace vulchovy::rhi::gl {
 
 class Image : public Object {
 public:

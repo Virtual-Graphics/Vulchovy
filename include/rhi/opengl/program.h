@@ -9,7 +9,7 @@
 #include <glm/gtc/type_ptr.hpp>
 #include <unordered_map>
 #include <string>
-namespace vulchovy::rhi{
+namespace vulchovy::rhi::gl{
 class Program : public Object {
 public:
     Program() : Object([](GLuint id){ glDeleteProgram(id); }) {

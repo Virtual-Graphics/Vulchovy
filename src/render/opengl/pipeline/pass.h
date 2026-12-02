@@ -5,10 +5,10 @@
 #include <cstdint>
 #include <glm/glm.hpp>
 
-namespace vulchovy::rhi {
+namespace vulchovy::rhi::gl {
 class OpenGLRenderTarget;
 class Texture;
-} // namespace vulchovy::rhi
+} // namespace vulchovy::rhi::gl
 
 namespace vulchovy::render {
 
@@ -17,7 +17,7 @@ struct Material;
 struct RenderData;
 
 struct Sprite {
-    const rhi::Texture* texture_ = nullptr;
+    const rhi::gl::Texture* texture_ = nullptr;
     glm::vec4 color_{ 1.0f };
     glm::vec4 uv_rect_{ 0.0f, 0.0f, 1.0f, 1.0f };
     glm::vec2 pivot_{ 0.5f, 0.5f };
@@ -41,9 +41,9 @@ struct DrawItem {
 // so that later passes can consume their results (e.g. shadow map).
 struct PassContext {
     const RenderData& data_;
-    rhi::OpenGLRenderTarget* target_ = nullptr;
+    rhi::gl::OpenGLRenderTarget* target_ = nullptr;
     glm::ivec4 viewport_{ 0, 0, 1, 1 };
-    const rhi::Texture* shadow_map_ = nullptr;
+    const rhi::gl::Texture* shadow_map_ = nullptr;
     glm::mat4 light_view_proj_{ 1.0f };
 };
 
@@ -62,13 +62,13 @@ public:
     virtual void finish(PassContext& ctx) = 0;
 
 protected:
-    explicit Pass(const rhi::PipelineState::Spec& pipeline_spec = {});
+    explicit Pass(const rhi::gl::PipelineState::Spec& pipeline_spec = {});
 
     void load_shaders(const char* vertex_source, const char* fragment_source);
     void bind_pipeline();
 
-    rhi::Program program_;
-    rhi::PipelineState pipeline_state_;
+    rhi::gl::Program program_;
+    rhi::gl::PipelineState pipeline_state_;
 };
 
 } // namespace vulchovy::render

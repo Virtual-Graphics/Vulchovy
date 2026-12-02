@@ -2,7 +2,7 @@
 
 #include <glm/gtc/type_ptr.hpp>
 
-namespace vulchovy::rhi {
+namespace vulchovy::rhi::gl {
 
 GLenum Sampler::to_gl(Filter filter) {
     switch (filter) {
@@ -44,7 +44,7 @@ Sampler::Sampler(const Spec& spec)
 
     if (spec.compare_func) {
         glSamplerParameteri(id_, GL_TEXTURE_COMPARE_MODE, GL_COMPARE_REF_TO_TEXTURE);
-        glSamplerParameteri(id_, GL_TEXTURE_COMPARE_FUNC, static_cast<GLint>(vulchovy::rhi::to_gl(*spec.compare_func)));
+        glSamplerParameteri(id_, GL_TEXTURE_COMPARE_FUNC, static_cast<GLint>(vulchovy::rhi::gl::to_gl(*spec.compare_func)));
     } else {
         glSamplerParameteri(id_, GL_TEXTURE_COMPARE_MODE, GL_NONE);
     }

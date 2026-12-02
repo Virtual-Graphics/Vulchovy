@@ -3,7 +3,7 @@
 #include "sampler.h"
 #include <cstdint>
 
-namespace vulchovy::rhi {
+namespace vulchovy::rhi::gl {
 
 class Texture {
 public:

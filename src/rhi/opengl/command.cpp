@@ -4,7 +4,7 @@
 #include <glad/glad.h>
 #include <glm/gtc/type_ptr.hpp>
 
-namespace vulchovy::rhi {
+namespace vulchovy::rhi::gl {
 
 namespace {
 
@@ -58,4 +58,4 @@ void Command::draw_indexed(const VertexArray& vao, Primitive primitive) {
     glDrawElements(to_gl(primitive), static_cast<GLsizei>(vao.index_count()), static_cast<GLenum>(vao.index_type()), nullptr);
 }
 
-} // namespace vulchovy::rhi
+} // namespace vulchovy::rhi::gl
