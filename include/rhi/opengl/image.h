@@ -1,43 +1,45 @@
 #pragma once
-#include "object.h"
-#include <cstdint>
-#include <glad/glad.h>
+
+#include "rhi/image.h"
+#include "rhi/opengl/object.h"
+
+#include <string_view>
+
+namespace vulchovy::rhi {
+struct DeviceLimits;
+}
 
 namespace vulchovy::rhi::gl {
 
-class Image : public Object {
-public:
-    enum class Format {
-        R8,
-        RGB8,
-        RGBA8,
-        SRGB8Alpha8,
-        R16F,
-        RGBA16F,
-        R32F,
-        RGBA32F,
-        Depth24Stencil8,
-        Depth32F,
-    };
-
-    Image(Format format, std::uint32_t width, std::uint32_t height, std::uint32_t mip_levels = 1);
-
-    void set_data(const void* pixels, std::uint32_t mip_level = 0);
-    void generate_mipmaps();
-    void bind(std::uint32_t unit) const { glBindTextureUnit(unit, id_); }
-
-    std::uint32_t width() const { return width_; }
-    std::uint32_t height() const { return height_; }
-    std::uint32_t mip_levels() const { return mip_levels_; }
-    Format format() const { return format_; }
-
-    static std::uint32_t mip_count(std::uint32_t width, std::uint32_t height);
-
-private:
-    std::uint32_t width_ = 0;
-    std::uint32_t height_ = 0;
-    std::uint32_t mip_levels_ = 1;
-    Format format_ = Format::RGBA8;
+struct ImageFormatInfo {
+    GLenum internal_format;
+    GLenum pixel_format;
+    GLenum pixel_type;
+    std::uint32_t bytes_per_pixel;
+    bool is_depth = false;
+    bool has_stencil = false;
 };
 
-}
+ImageFormatInfo image_format_info(ImageFormat format);
+bool supports_image_desc(const ImageDesc& desc, const DeviceLimits& limits);
+void label_texture(GLuint texture, std::string_view name);
+
+class Image final : public rhi::Image, private Object {
+public:
+    Image(const Device& device, const ImageDesc& desc);
+    Image(const Image&) = delete;
+    Image& operator=(const Image&) = delete;
+
+    const ImageDesc& desc() const noexcept override { return desc_; }
+    const Device& device() const noexcept override { return *device_; }
+    GLuint native_texture() const noexcept { return id_; }
+
+private:
+    const Device* device_;
+    ImageDesc desc_;
+};
+
+const Image& require_opengl_image(const rhi::Image& image);
+void upload_image_data(const Image& image, const ImageUpload& upload);
+
+} // namespace vulchovy::rhi::gl

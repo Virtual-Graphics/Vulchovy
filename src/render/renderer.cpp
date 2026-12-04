@@ -3,7 +3,6 @@
 #include "rhi/device.h"
 #include "rhi/log.h"
 #include "rhi/opengl/debug.h"
-#include "rhi/opengl/render_target.h"
 #include "render/pipeline/pipeline.h"
 #include "render/resources/resource_manager.h"
 
@@ -13,7 +12,7 @@
 namespace vulchovy::render {
 
 struct Renderer::Impl final {
-    explicit Impl(const rhi::Device& device);
+    explicit Impl(rhi::Device& device);
     ~Impl();
 
     MeshHandle create_mesh(const MeshData& data);
@@ -26,12 +25,12 @@ struct Renderer::Impl final {
     void render(const RenderData& data, rhi::RenderTarget* target);
 
 private:
-    const rhi::Device& device_;
+    rhi::Device& device_;
     ResourceManager resources_;
     Pipeline pipeline_;
 };
 
-Renderer::Impl::Impl(const rhi::Device& device) : device_(device) {
+Renderer::Impl::Impl(rhi::Device& device) : device_(device), resources_(device), pipeline_(device) {
     rhi::log::debug("Renderer: initialized");
 }
 
@@ -47,8 +46,7 @@ void Renderer::Impl::destroy_texture(TextureHandle texture) { resources_.destroy
 
 void Renderer::Impl::render(const RenderData& data, rhi::RenderTarget* target) {
     rhi::gl::DebugScope scope("Renderer::render");
-    auto* render_target = dynamic_cast<rhi::gl::OpenGLRenderTarget*>(target);
-    if (target && (!render_target || render_target->owner() != &device_)) {
+    if (target && &target->device() != &device_) {
         throw std::invalid_argument("Render target belongs to a different device");
     }
 
@@ -56,7 +54,7 @@ void Renderer::Impl::render(const RenderData& data, rhi::RenderTarget* target) {
     items.reserve(data.items_.size());
     for (const auto& item: data.items_) {
         if (item.kind_ == RenderItemKind::Sprite) {
-            const rhi::gl::Texture* texture = nullptr;
+            const Texture* texture = nullptr;
             if (item.sprite_.texture_.value_ != 0) {
                 texture = resources_.find_texture(item.sprite_.texture_);
                 if (!texture) {
@@ -98,7 +96,7 @@ void Renderer::Impl::render(const RenderData& data, rhi::RenderTarget* target) {
         return a_sprite && a.sprite_.sorting_order_ < b.sprite_.sorting_order_;
     });
 
-    pipeline_.render(data, render_target, items);
+    pipeline_.render(data, target, items);
 }
 
 Renderer::Renderer(rhi::Device& device) : impl_(std::make_unique<Impl>(device)) {}

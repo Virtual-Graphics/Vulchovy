@@ -10,13 +10,13 @@
 
 namespace vulchovy::render {
 
-Pipeline::Pipeline() {
-    passes_.push_back(std::make_unique<ShadowPass>());
+Pipeline::Pipeline(rhi::Device& device) {
+    passes_.push_back(std::make_unique<ShadowPass>(device));
     passes_.push_back(std::make_unique<ForwardPass>());
-    passes_.push_back(std::make_unique<SpritePass>());
+    passes_.push_back(std::make_unique<SpritePass>(device));
 }
 
-void Pipeline::render(const RenderData& data, rhi::gl::OpenGLRenderTarget* target,
+void Pipeline::render(const RenderData& data, rhi::RenderTarget* target,
         const std::vector<DrawItem>& items) {
     PassContext ctx{ .data_ = data, .target_ = target, .viewport_ = rhi::gl::Command::viewport() };
 

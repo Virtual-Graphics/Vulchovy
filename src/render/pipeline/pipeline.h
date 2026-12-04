@@ -3,9 +3,10 @@
 #include <memory>
 #include <vector>
 
-namespace vulchovy::rhi::gl {
-class OpenGLRenderTarget;
-} // namespace vulchovy::rhi::gl
+namespace vulchovy::rhi {
+class Device;
+class RenderTarget;
+} // namespace vulchovy::rhi
 
 namespace vulchovy::render {
 
@@ -15,9 +16,9 @@ struct RenderData;
 // just one more make_unique + push_back in the constructor.
 class Pipeline {
 public:
-    Pipeline();
+    explicit Pipeline(rhi::Device& device);
 
-    void render(const RenderData& data, rhi::gl::OpenGLRenderTarget* target, const std::vector<DrawItem>& items);
+    void render(const RenderData& data, rhi::RenderTarget* target, const std::vector<DrawItem>& items);
 
 private:
     std::vector<std::unique_ptr<Pass>> passes_;

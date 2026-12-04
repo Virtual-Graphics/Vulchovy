@@ -1,13 +1,14 @@
 #include "render/resources/resource_manager.h"
 
+#include "rhi/device.h"
 #include "rhi/log.h"
-#include "rhi/opengl/image.h"
-#include "rhi/opengl/sampler.h"
-#include "rhi/opengl/texture.h"
 #include "render/resources/mesh_gpu.h"
+#include "render/resources/texture.h"
 
 #include <atomic>
+#include <cstddef>
 #include <limits>
+#include <span>
 #include <stdexcept>
 #include <utility>
 
@@ -21,7 +22,7 @@ std::uint64_t next_resource_id() {
 
 } // namespace
 
-ResourceManager::ResourceManager() = default;
+ResourceManager::ResourceManager(rhi::Device& device) : device_(device) {}
 
 ResourceManager::~ResourceManager() {
     rhi::log::debug("ResourceManager: releasing GPU cache ({} meshes, {} materials, {} textures)", meshes_.size(), materials_.size(),
@@ -97,12 +98,17 @@ TextureHandle ResourceManager::create_texture(const TextureData& texture) {
         throw std::invalid_argument("Texture pixel data has an invalid size");
     }
 
-    rhi::gl::Image image(rhi::gl::Image::Format::RGBA8, texture.width_, texture.height_, 1);
-    image.set_data(texture.pixels_.data());
-    rhi::gl::Sampler sampler(rhi::gl::Sampler::Spec::clamp_to_edge());
+    auto image = device_.create_image({ .format = rhi::ImageFormat::RGBA8UNorm,
+                                       .extent = { texture.width_, texture.height_, 1 },
+                                       .usage = rhi::ImageUsage::Sampled | rhi::ImageUsage::TransferDestination });
+    device_.upload_image(*image, { .bytes = std::as_bytes(std::span(texture.pixels_)) });
+    auto view = device_.create_image_view(std::move(image), { .format = rhi::ImageFormat::RGBA8UNorm });
+    auto sampler = device_.create_sampler({ .address_u = rhi::AddressMode::ClampToEdge,
+                                           .address_v = rhi::AddressMode::ClampToEdge,
+                                           .address_w = rhi::AddressMode::ClampToEdge });
 
     TextureHandle handle{ next_resource_id() };
-    textures_.emplace(handle.value_, std::make_unique<rhi::gl::Texture>(std::move(image), std::move(sampler)));
+    textures_.emplace(handle.value_, std::make_unique<Texture>(std::move(view), std::move(sampler)));
     rhi::log::debug("Created texture {} ({}x{})", handle.value_, texture.width_, texture.height_);
     return handle;
 }
@@ -115,7 +121,7 @@ void ResourceManager::destroy_texture(TextureHandle texture) {
     rhi::log::debug("Destroyed texture {}", texture.value_);
 }
 
-const rhi::gl::Texture* ResourceManager::find_texture(TextureHandle handle) const {
+const Texture* ResourceManager::find_texture(TextureHandle handle) const {
     const auto it = textures_.find(handle.value_);
     return it == textures_.end() ? nullptr : it->second.get();
 }

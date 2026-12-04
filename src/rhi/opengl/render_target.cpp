@@ -1,103 +1,140 @@
 #include "rhi/opengl/render_target.h"
 
+#include "rhi/device.h"
 #include "rhi/log.h"
 #include <stdexcept>
+#include <utility>
 
 namespace vulchovy::rhi::gl {
 
 namespace {
 
-bool is_depth_format(Image::Format format) {
-    return format == Image::Format::Depth24Stencil8 || format == Image::Format::Depth32F;
+bool is_depth_format(ImageFormat format) {
+    return format == ImageFormat::D24UNormS8UInt || format == ImageFormat::D32Float;
 }
 
 } // namespace
 
-OpenGLRenderTarget::OpenGLRenderTarget(const Spec& spec, const Device* owner) : spec_(spec), owner_(owner) {
-    if (spec_.width == 0 || spec_.height == 0) {
-        throw std::invalid_argument("OpenGLRenderTarget size must be non-zero");
-    }
-    if (spec_.depth_format && !is_depth_format(*spec_.depth_format)) {
-        throw std::invalid_argument("OpenGLRenderTarget depth format is not a depth format");
-    }
-    if (!spec_.color_format && !spec_.depth_format) {
-        throw std::invalid_argument("OpenGLRenderTarget needs at least one attachment");
-    }
-    create();
+RenderTarget::RenderTarget(Device& device, const Spec& spec) : owner_(&device) {
+    create(spec);
 }
 
-void OpenGLRenderTarget::resize(std::uint32_t width, std::uint32_t height) {
+void RenderTarget::resize(std::uint32_t width, std::uint32_t height) {
     if (width == 0 || height == 0 || (width == spec_.width && height == spec_.height)) {
         return;
     }
-    spec_.width = width;
-    spec_.height = height;
-    create();
+    Spec resized = spec_;
+    resized.width = width;
+    resized.height = height;
+    create(std::move(resized));
 }
 
-void OpenGLRenderTarget::bind() const {
+void RenderTarget::create(Spec spec) {
+    if (spec.width == 0 || spec.height == 0) {
+        throw std::invalid_argument("RenderTarget size must be non-zero");
+    }
+    if (spec.color_format && is_depth_format(*spec.color_format)) {
+        throw std::invalid_argument("RenderTarget color format is a depth format");
+    }
+    if (spec.depth_format && !is_depth_format(*spec.depth_format)) {
+        throw std::invalid_argument("RenderTarget depth format is not a depth format");
+    }
+    if (!spec.color_format && !spec.depth_format) {
+        throw std::invalid_argument("RenderTarget needs at least one attachment");
+    }
+
+    FrameBuffer frame_buffer;
+    std::shared_ptr<rhi::ImageView> color;
+    std::shared_ptr<rhi::ImageView> depth;
+    std::shared_ptr<rhi::ImageView> color_attachment;
+    std::shared_ptr<rhi::ImageView> depth_attachment;
+
+    const auto make_views = [&](ImageFormat format, ImageViewKind attachment_kind, ImageAspect attachment_aspect,
+                                std::shared_ptr<rhi::ImageView>& attachment) {
+        const ImageUsage attachment_usage = attachment_kind == ImageViewKind::ColorAttachment
+                                                ? ImageUsage::ColorAttachment
+                                                : ImageUsage::DepthStencilAttachment;
+        auto image = owner_->create_image({ .format = format,
+                                            .extent = { spec.width, spec.height, 1 },
+                                            .usage = ImageUsage::Sampled | attachment_usage,
+                                            .debug_name = spec.debug_name });
+        ImageViewDesc view_desc{ .kind = attachment_kind, .format = format, .aspect = attachment_aspect,
+                                 .debug_name = spec.debug_name };
+        attachment = owner_->create_image_view(image, view_desc);
+        view_desc.kind = ImageViewKind::Sampled;
+        view_desc.aspect = is_depth_format(format) ? ImageAspect::Depth : ImageAspect::Color;
+        return owner_->create_image_view(std::move(image), view_desc);
+    };
+
+    if (spec.color_format) {
+        color = make_views(*spec.color_format, ImageViewKind::ColorAttachment, ImageAspect::Color, color_attachment);
+        frame_buffer.attach_color(*color_attachment);
+        frame_buffer.set_draw_buffers({ 0 });
+    } else {
+        frame_buffer.set_draw_buffers_none();
+    }
+
+    if (spec.depth_format) {
+        const bool stencil = *spec.depth_format == ImageFormat::D24UNormS8UInt;
+        depth = make_views(*spec.depth_format, ImageViewKind::DepthStencilAttachment,
+                             stencil ? ImageAspect::DepthStencil : ImageAspect::Depth,
+                             depth_attachment);
+        if (stencil) {
+            frame_buffer.attach_depth_stencil(*depth_attachment);
+        } else {
+            frame_buffer.attach_depth(*depth_attachment);
+        }
+    }
+
+    if (!frame_buffer.complete()) {
+        const GLenum status = frame_buffer.status();
+        rhi::log::error("RenderTarget incomplete: {} ({}x{})", FrameBuffer::status_name(status), spec.width, spec.height);
+        throw std::runtime_error("RenderTarget framebuffer incomplete");
+    }
+
+    // Keep the previous storage, views, framebuffer, and dimensions if creation fails.
+    frame_buffer_ = std::move(frame_buffer);
+    color_view_ = std::move(color);
+    depth_view_ = std::move(depth);
+    color_attachment_ = std::move(color_attachment);
+    depth_attachment_ = std::move(depth_attachment);
+    spec_ = std::move(spec);
+
+    if (!created_before_) {
+        rhi::log::info("RenderTarget created: {}x{} (color: {}, depth: {})", spec_.width, spec_.height,
+                       spec_.color_format ? "on" : "off", spec_.depth_format ? "on" : "off");
+        created_before_ = true;
+    } else {
+        rhi::log::debug("RenderTarget resized: {}x{}", spec_.width, spec_.height);
+    }
+}
+
+void RenderTarget::bind() const {
     frame_buffer_.bind();
     glViewport(0, 0, static_cast<GLsizei>(spec_.width), static_cast<GLsizei>(spec_.height));
 }
 
-void OpenGLRenderTarget::unbind() { FrameBuffer::unbind(); }
+void RenderTarget::unbind() { FrameBuffer::unbind(); }
 
-void OpenGLRenderTarget::clear(const glm::vec4& color, float depth) const {
+void RenderTarget::clear(const glm::vec4& color, float depth) const {
     clear_color(color);
     clear_depth(depth);
 }
 
-void OpenGLRenderTarget::clear_color(const glm::vec4& color) const {
-    if (color_) {
+void RenderTarget::clear_color(const glm::vec4& color) const {
+    if (color_attachment_) {
         frame_buffer_.clear_color(color);
     }
 }
 
-void OpenGLRenderTarget::clear_depth(float depth) const {
-    if (depth_) {
+void RenderTarget::clear_depth(float depth) const {
+    if (depth_attachment_) {
         frame_buffer_.clear_depth(depth);
     }
 }
 
-void OpenGLRenderTarget::create() {
-    color_.reset();
-    depth_.reset();
-
-    if (spec_.color_format) {
-        color_ = std::make_unique<Texture>(Image(*spec_.color_format, spec_.width, spec_.height), Sampler(spec_.sampler));
-        frame_buffer_.attach_color(color_->image());
-        frame_buffer_.set_draw_buffers({ 0 });
-    } else {
-        frame_buffer_.set_draw_buffers_none();
-    }
-
-    if (spec_.depth_format) {
-        const Sampler::Spec depth_sampler = spec_.depth_sampler.value_or(spec_.sampler);
-        depth_ = std::make_unique<Texture>(Image(*spec_.depth_format, spec_.width, spec_.height), Sampler(depth_sampler));
-        if (*spec_.depth_format == Image::Format::Depth24Stencil8) {
-            frame_buffer_.attach_depth_stencil(depth_->image());
-        } else {
-            frame_buffer_.attach_depth(depth_->image());
-        }
-    }
-
-    if (!frame_buffer_.complete()) {
-        const GLenum status = frame_buffer_.status();
-        rhi::log::error("OpenGLRenderTarget incomplete: {} ({}x{})", FrameBuffer::status_name(status), spec_.width, spec_.height);
-        throw std::runtime_error("OpenGLRenderTarget framebuffer incomplete");
-    }
-
-    if (!created_before_) {
-        rhi::log::info("OpenGLRenderTarget created: {}x{} (color: {}, depth: {})", spec_.width, spec_.height,
-                       spec_.color_format ? "on" : "off", spec_.depth_format ? "on" : "off");
-        created_before_ = true;
-    } else {
-        rhi::log::debug("OpenGLRenderTarget resized: {}x{}", spec_.width, spec_.height);
-    }
-}
-
-const OpenGLRenderTarget& require_opengl_target(const RenderTarget& target) {
-    const auto* opengl_target = dynamic_cast<const OpenGLRenderTarget*>(&target);
+const RenderTarget& require_opengl_target(const rhi::RenderTarget& target) {
+    const auto* opengl_target = dynamic_cast<const RenderTarget*>(&target);
     if (!opengl_target) throw std::invalid_argument("Render target does not use OpenGL");
     return *opengl_target;
 }

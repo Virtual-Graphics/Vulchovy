@@ -3,15 +3,17 @@
 #include <cstdint>
 #include <memory>
 
-namespace vulchovy::rhi::gl {
-class OpenGLRenderTarget;
-} // namespace vulchovy::rhi::gl
+namespace vulchovy::rhi {
+class Device;
+class RenderTarget;
+class Sampler;
+} // namespace vulchovy::rhi
 
 namespace vulchovy::render {
 
 class ShadowPass : public Pass {
 public:
-    ShadowPass();
+    explicit ShadowPass(rhi::Device& device);
     ~ShadowPass() override;
 
     const char* name() const override { return "ShadowPass"; }
@@ -24,7 +26,10 @@ public:
 private:
     void ensure_target(std::uint32_t map_size);
 
-    std::unique_ptr<rhi::gl::OpenGLRenderTarget> target_;
+    rhi::Device& device_;
+    std::unique_ptr<rhi::RenderTarget> target_;
+    std::shared_ptr<rhi::Sampler> shadow_sampler_;
+    std::unique_ptr<Texture> shadow_texture_;
     std::uint32_t map_size_ = 0;
 };
 

@@ -1,11 +1,14 @@
 #include "render/pipeline/forward_pass.h"
 
 #include "rhi/opengl/command.h"
-#include "rhi/opengl/render_target.h"
-#include "rhi/opengl/texture.h"
+#include "rhi/opengl/frame_buffer.h"
+#include "rhi/opengl/image_view.h"
+#include "rhi/opengl/sampler.h"
 #include "rhi/opengl/vertex_array.h"
+#include "rhi/render_target.h"
 #include "render/render_data.h"
 #include "render/resources/mesh_gpu.h"
+#include "render/resources/texture.h"
 #include "render/shaders/embedded_shaders.h"
 
 namespace vulchovy::render {
@@ -28,7 +31,7 @@ void ForwardPass::prepare(PassContext& ctx) {
     if (ctx.target_ != nullptr) {
         ctx.target_->bind();
     } else {
-        rhi::gl::OpenGLRenderTarget::unbind();
+        rhi::gl::FrameBuffer::unbind();
         rhi::gl::Command::set_viewport(static_cast<std::uint32_t>(ctx.viewport_.z), static_cast<std::uint32_t>(ctx.viewport_.w));
     }
 
@@ -48,7 +51,10 @@ void ForwardPass::prepare(PassContext& ctx) {
     program_.set("u_light_view_proj", ctx.light_view_proj_);
 
     if (ctx.shadow_map_ != nullptr) {
-        ctx.shadow_map_->bind(kShadowMapUnit);
+        const auto& gl_view = rhi::gl::require_opengl_image_view(ctx.shadow_map_->view());
+        const auto& gl_sampler = rhi::gl::require_opengl_sampler(ctx.shadow_map_->sampler());
+        glBindTextureUnit(kShadowMapUnit, gl_view.native_texture());
+        glBindSampler(kShadowMapUnit, gl_sampler.native_sampler());
         program_.set("u_shadow_map", static_cast<int>(kShadowMapUnit));
         program_.set("u_shadow_enabled", 1);
         if (ctx.data_.directional_light_) {
@@ -89,7 +95,7 @@ void ForwardPass::draw(PassContext& ctx, const DrawItem& item) {
 void ForwardPass::finish(PassContext& ctx) {
     rhi::gl::Program::unuse();
     rhi::gl::VertexArray::unbind();
-    rhi::gl::OpenGLRenderTarget::unbind();
+    rhi::gl::FrameBuffer::unbind();
 }
 
 } // namespace vulchovy::render

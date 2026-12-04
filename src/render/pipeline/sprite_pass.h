@@ -1,10 +1,10 @@
 #pragma once
 #include "rhi/opengl/index_buffer.h"
-#include "rhi/opengl/texture.h"
 #include "rhi/opengl/uniform_buffer.h"
 #include "rhi/opengl/vertex_array.h"
 #include "rhi/opengl/vertex_buffer.h"
 #include "render/pipeline/pass.h"
+#include "render/resources/texture.h"
 
 #include <memory>
 
@@ -12,7 +12,7 @@ namespace vulchovy::render {
 
 class SpritePass : public Pass {
 public:
-    SpritePass();
+    explicit SpritePass(rhi::Device& device);
 
     const char* name() const override { return "SpritePass"; }
     bool enabled(const RenderData& data) const override;
@@ -26,7 +26,7 @@ private:
     rhi::gl::VertexBuffer quad_vertices_;
     rhi::gl::IndexBuffer quad_indices_;
     rhi::gl::VertexArray quad_vertex_array_;
-    std::unique_ptr<rhi::gl::Texture> white_texture_;
+    std::unique_ptr<Texture> white_texture_;
 };
 
 } // namespace vulchovy::render

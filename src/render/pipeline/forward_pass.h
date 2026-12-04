@@ -3,10 +3,6 @@
 #include "render/pipeline/pass.h"
 #include "render/resources/material.h"
 
-namespace vulchovy::rhi::gl {
-class OpenGLRenderTarget;
-} // namespace vulchovy::rhi::gl
-
 namespace vulchovy::render {
 
 class ForwardPass : public Pass {

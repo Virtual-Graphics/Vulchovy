@@ -3,8 +3,11 @@
 #include "rhi/log.h"
 #include "rhi/opengl/command.h"
 #include "rhi/opengl/debug.h"
+#include "rhi/opengl/image.h"
+#include "rhi/opengl/image_view.h"
 #include "rhi/opengl/render_target.h"
 #include "rhi/opengl/pipeline_state.h"
+#include "rhi/opengl/sampler.h"
 
 #include <algorithm>
 #include <atomic>
@@ -60,18 +63,44 @@ public:
 
     const DeviceLimits& limits() const override { return limits_; }
 
-    std::unique_ptr<RenderTarget> create_render_target(const RenderTarget::Spec& spec) override {
-        return std::make_unique<OpenGLRenderTarget>(
-                OpenGLRenderTarget::Spec{ .width = spec.width, .height = spec.height }, this);
+    std::unique_ptr<rhi::RenderTarget> create_render_target(const rhi::RenderTarget::Spec& spec) override {
+        return std::make_unique<RenderTarget>(*this, spec);
+    }
+
+    bool supports_image(const ImageDesc& desc) const override {
+        return supports_image_desc(desc, limits_);
+    }
+
+    std::shared_ptr<rhi::Image> create_image(const ImageDesc& desc) override {
+        return std::make_shared<Image>(*this, desc);
+    }
+
+    std::shared_ptr<rhi::ImageView> create_image_view(std::shared_ptr<rhi::Image> image, const ImageViewDesc& desc) override {
+        auto native_image = std::dynamic_pointer_cast<Image>(image);
+        if (!native_image || &native_image->device() != this) {
+            throw std::invalid_argument("Image belongs to another backend or device");
+        }
+        return std::make_shared<ImageView>(std::move(native_image), desc);
+    }
+
+    std::shared_ptr<rhi::Sampler> create_sampler(const SamplerDesc& desc) override {
+        return std::make_shared<Sampler>(*this, desc);
+    }
+
+    void upload_image(rhi::Image& image, const ImageUpload& upload) override {
+        const auto& native_image = require_opengl_image(image);
+        if (&native_image.device() != this)
+            throw std::invalid_argument("Image belongs to another device");
+        upload_image_data(native_image, upload);
     }
 
     void bind_default_framebuffer(std::uint32_t width, std::uint32_t height) override {
-        OpenGLRenderTarget::unbind();
+        RenderTarget::unbind();
         Command::set_viewport(width, height);
     }
 
     void clear_default_framebuffer(const glm::vec4& color) override {
-        OpenGLRenderTarget::unbind();
+        RenderTarget::unbind();
         Command::clear(color);
     }
 

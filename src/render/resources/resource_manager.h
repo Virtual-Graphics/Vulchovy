@@ -9,18 +9,19 @@
 #include <memory>
 #include <unordered_map>
 
-namespace vulchovy::rhi::gl {
-class Texture;
+namespace vulchovy::rhi {
+class Device;
 }
 
 namespace vulchovy::render {
 
 class MeshGPU;
+class Texture;
 
 // Owns the GPU-side mesh, material, and texture caches for a Renderer.
 class ResourceManager {
 public:
-    ResourceManager();
+    explicit ResourceManager(rhi::Device& device);
     ~ResourceManager();
 
     ResourceManager(const ResourceManager&)            = delete;
@@ -37,12 +38,13 @@ public:
 
     TextureHandle create_texture(const TextureData& texture);
     void destroy_texture(TextureHandle handle);
-    const rhi::gl::Texture* find_texture(TextureHandle handle) const;
+    const Texture* find_texture(TextureHandle handle) const;
 
 private:
+    rhi::Device& device_;
     std::unordered_map<std::uint64_t, std::unique_ptr<MeshGPU>> meshes_;
     std::unordered_map<std::uint64_t, Material> materials_;
-    std::unordered_map<std::uint64_t, std::unique_ptr<rhi::gl::Texture>> textures_;
+    std::unordered_map<std::uint64_t, std::unique_ptr<Texture>> textures_;
 };
 
 } // namespace vulchovy::render

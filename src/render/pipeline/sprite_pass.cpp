@@ -1,8 +1,10 @@
 #include "render/pipeline/sprite_pass.h"
 
+#include "rhi/device.h"
 #include "rhi/opengl/command.h"
-#include "rhi/opengl/render_target.h"
-#include "rhi/opengl/texture.h"
+#include "rhi/opengl/frame_buffer.h"
+#include "rhi/opengl/image_view.h"
+#include "rhi/opengl/sampler.h"
 #include "render/render_data.h"
 #include "render/shaders/embedded_shaders.h"
 
@@ -11,6 +13,7 @@
 #include <cstdint>
 #include <glad/glad.h>
 #include <glm/gtc/matrix_transform.hpp>
+#include <span>
 #include <vector>
 
 namespace vulchovy::render {
@@ -28,7 +31,7 @@ struct SpriteVertex {
 constexpr std::uint32_t kTextureUnit = 0;
 } // namespace
 
-SpritePass::SpritePass()
+SpritePass::SpritePass(rhi::Device& device)
         : Pass({ .depth_test  = true,
                  .depth_write = false,
                  .cull        = false,
@@ -62,10 +65,15 @@ SpritePass::SpritePass()
     quad_vertex_array_.set_vertex_buffer(quad_vertices_, layout);
     quad_vertex_array_.set_index_buffer(quad_indices_);
 
-    rhi::gl::Image white_image(rhi::gl::Image::Format::RGBA8, 1, 1, 1);
+    auto white_image = device.create_image({ .format = rhi::ImageFormat::RGBA8UNorm,
+                                            .usage = rhi::ImageUsage::Sampled | rhi::ImageUsage::TransferDestination });
     const std::uint8_t white[4]{ 255, 255, 255, 255 };
-    white_image.set_data(white);
-    white_texture_ = std::make_unique<rhi::gl::Texture>(std::move(white_image), rhi::gl::Sampler(rhi::gl::Sampler::Spec::clamp_to_edge()));
+    device.upload_image(*white_image, { .bytes = std::as_bytes(std::span(white)) });
+    auto white_view = device.create_image_view(std::move(white_image), { .format = rhi::ImageFormat::RGBA8UNorm });
+    auto sampler = device.create_sampler({ .address_u = rhi::AddressMode::ClampToEdge,
+                                          .address_v = rhi::AddressMode::ClampToEdge,
+                                          .address_w = rhi::AddressMode::ClampToEdge });
+    white_texture_ = std::make_unique<Texture>(std::move(white_view), std::move(sampler));
 }
 
 bool SpritePass::enabled(const RenderData& data) const {
@@ -76,7 +84,7 @@ void SpritePass::prepare(PassContext& ctx) {
     if (ctx.target_ != nullptr) {
         ctx.target_->bind();
     } else {
-        rhi::gl::OpenGLRenderTarget::unbind();
+        rhi::gl::FrameBuffer::unbind();
         rhi::gl::Command::set_viewport(static_cast<std::uint32_t>(ctx.viewport_.z), static_cast<std::uint32_t>(ctx.viewport_.w));
     }
 
@@ -97,8 +105,11 @@ void SpritePass::draw(PassContext& ctx, const DrawItem& item) {
     const glm::vec2 pivot_offset = sprite.pivot_ - glm::vec2(0.5f);
     const glm::mat4 model = item.world_transform_ * glm::translate(glm::mat4(1.0f), glm::vec3(-pivot_offset.x, -pivot_offset.y, 0.0f));
 
-    const rhi::gl::Texture& texture = sprite.texture_ != nullptr ? *sprite.texture_ : *white_texture_;
-    texture.bind(kTextureUnit);
+    const Texture& texture = sprite.texture_ != nullptr ? *sprite.texture_ : *white_texture_;
+    const auto& gl_view = rhi::gl::require_opengl_image_view(texture.view());
+    const auto& gl_sampler = rhi::gl::require_opengl_sampler(texture.sampler());
+    glBindTextureUnit(kTextureUnit, gl_view.native_texture());
+    glBindSampler(kTextureUnit, gl_sampler.native_sampler());
 
     program_.set("u_model", model);
     program_.set("u_color", sprite.color_);
@@ -111,7 +122,7 @@ void SpritePass::draw(PassContext& ctx, const DrawItem& item) {
 void SpritePass::finish(PassContext& ctx) {
     rhi::gl::Program::unuse();
     rhi::gl::VertexArray::unbind();
-    rhi::gl::OpenGLRenderTarget::unbind();
+    rhi::gl::FrameBuffer::unbind();
 }
 
 } // namespace vulchovy::render
