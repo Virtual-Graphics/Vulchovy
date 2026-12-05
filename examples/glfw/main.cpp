@@ -35,7 +35,7 @@ void run(GLFWwindow* window, bool smoke_test) {
     vulchovy::render::RenderData data;
     data.environment_.ambient_color_ = { 0.8f, 0.8f, 0.8f };
     data.environment_.clear_color_ = { 0.0f, 0.0f, 0.0f, 1.0f };
-    data.items_.push_back({ .mesh_ = mesh, .material_ = material });
+    data.meshes_.push_back({ .mesh_ = mesh, .material_ = material });
 
     if (smoke_test) {
         using namespace vulchovy::rhi;
