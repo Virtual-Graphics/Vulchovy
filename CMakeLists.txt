@@ -32,7 +32,6 @@ configure_file(
 add_library(vulchovy STATIC
     src/rhi/device.cpp
     src/rhi/log.cpp
-    src/rhi/opengl/command.cpp
     src/rhi/opengl/command_buffer.cpp
     src/rhi/opengl/frame_buffer.cpp
     src/rhi/opengl/image.cpp

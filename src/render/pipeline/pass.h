@@ -40,7 +40,8 @@ struct PassContext {
     const RenderData& data_;
     rhi::gl::CommandBuffer& commands_;
     const RenderAttachments* attachments_ = nullptr;
-    glm::ivec4 viewport_{ 0, 0, 1, 1 };
+    std::uint32_t output_width_ = 0;
+    std::uint32_t output_height_ = 0;
     std::optional<Texture> shadow_map_;
     glm::mat4 light_view_proj_{ 1.0f };
 };

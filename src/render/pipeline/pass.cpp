@@ -19,12 +19,11 @@ void Pass::load_shaders(const char* vertex_source, const char* fragment_source) 
 
 void Pass::begin_output(PassContext& ctx, rhi::ColorAttachmentOps color, rhi::DepthAttachmentOps depth) {
     if (!ctx.attachments_) {
-        ctx.commands_.begin_default_rendering(static_cast<std::uint32_t>(ctx.viewport_.z),
-                                              static_cast<std::uint32_t>(ctx.viewport_.w), color, depth, name());
+        ctx.commands_.begin_default_rendering(ctx.output_width_, ctx.output_height_, color, depth, name());
         return;
     }
     const auto& target = *ctx.attachments_;
-    rhi::RenderingInfo info{ .width = target.width, .height = target.height, .debug_name = name() };
+    rhi::RenderingInfo info{ .width = ctx.output_width_, .height = ctx.output_height_, .debug_name = name() };
     if (target.color) info.color = rhi::RenderingAttachment<rhi::ColorAttachmentOps>{ target.color, color };
     if (target.depth) info.depth = rhi::RenderingAttachment<rhi::DepthAttachmentOps>{ target.depth, depth };
     ctx.commands_.begin_rendering(std::move(info));

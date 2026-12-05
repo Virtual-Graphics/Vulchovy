@@ -17,7 +17,7 @@ class Pipeline {
 public:
     explicit Pipeline(rhi::Device& device);
 
-    void render(const RenderData& data, const RenderAttachments* attachments, const std::vector<DrawItem>& items);
+    void render(const RenderData& data, const RenderAttachments* attachments, std::uint32_t width, std::uint32_t height, const std::vector<DrawItem>& items);
 
 private:
     rhi::Device& device_;

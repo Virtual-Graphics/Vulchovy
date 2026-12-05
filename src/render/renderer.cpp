@@ -22,7 +22,7 @@ struct Renderer::Impl final {
     void destroy_material(MaterialHandle material);
     TextureHandle create_texture(const TextureData& texture);
     void destroy_texture(TextureHandle texture);
-    void render(const RenderData& data, const RenderAttachments* attachments);
+    void render(const RenderData& data, const RenderAttachments* attachments, std::uint32_t width, std::uint32_t height);
 
 private:
     ResourceManager resources_;
@@ -43,7 +43,8 @@ void Renderer::Impl::destroy_material(MaterialHandle material) { resources_.dest
 TextureHandle Renderer::Impl::create_texture(const TextureData& texture) { return resources_.create_texture(texture); }
 void Renderer::Impl::destroy_texture(TextureHandle texture) { resources_.destroy_texture(texture); }
 
-void Renderer::Impl::render(const RenderData& data, const RenderAttachments* attachments) {
+void Renderer::Impl::render(const RenderData& data, const RenderAttachments* attachments,
+                           std::uint32_t width, std::uint32_t height) {
     rhi::gl::DebugScope scope("Renderer::render");
 
     std::vector<DrawItem> items;
@@ -92,7 +93,7 @@ void Renderer::Impl::render(const RenderData& data, const RenderAttachments* att
         return a_sprite && a.sprite_.sorting_order_ < b.sprite_.sorting_order_;
     });
 
-    pipeline_.render(data, attachments, items);
+    pipeline_.render(data, attachments, width, height, items);
 }
 
 Renderer::Renderer(rhi::Device& device) : impl_(std::make_unique<Impl>(device)) {}
@@ -105,6 +106,13 @@ void Renderer::update_material(MaterialHandle handle, const Material& material) 
 void Renderer::destroy_material(MaterialHandle handle) { impl_->destroy_material(handle); }
 TextureHandle Renderer::create_texture(const TextureData& texture) { return impl_->create_texture(texture); }
 void Renderer::destroy_texture(TextureHandle handle) { impl_->destroy_texture(handle); }
-void Renderer::render(const RenderData& data, const RenderAttachments* attachments) { impl_->render(data, attachments); }
+void Renderer::render(const RenderData& data, std::uint32_t width, std::uint32_t height) {
+    if (width == 0 || height == 0) return;
+    impl_->render(data, nullptr, width, height);
+}
+
+void Renderer::render(const RenderData& data, const RenderAttachments& attachments) {
+    impl_->render(data, &attachments, attachments.width, attachments.height);
+}
 
 } // namespace vulchovy::render

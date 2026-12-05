@@ -15,12 +15,13 @@ Pipeline::Pipeline(rhi::Device& device) : device_(device) {
     passes_.push_back(std::make_unique<SpritePass>(device));
 }
 
-void Pipeline::render(const RenderData& data, const RenderAttachments* attachments,
-        const std::vector<DrawItem>& items) {
+void Pipeline::render(const RenderData& data, const RenderAttachments* attachments, std::uint32_t width, std::uint32_t height, const std::vector<DrawItem>& items) {
     auto commands = device_.create_command_buffer();
-    PassContext ctx{ .data_ = data, .commands_ = rhi::gl::require_opengl_command_buffer(*commands),
-                     .attachments_ = attachments, .viewport_ = rhi::gl::Command::viewport() };
-    if (!attachments && (ctx.viewport_.z <= 0 || ctx.viewport_.w <= 0)) return;
+    PassContext ctx{ .data_ = data,
+                     .commands_ = rhi::gl::require_opengl_command_buffer(*commands),
+                     .attachments_ = attachments,
+                     .output_width_ = width,
+                     .output_height_ = height };
 
     commands->begin();
     for (const auto& pass: passes_) {

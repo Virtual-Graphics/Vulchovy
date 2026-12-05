@@ -111,7 +111,7 @@ void CommandBuffer::record_rendering(RenderingInfo info, bool default_framebuffe
             if (!state.framebuffer.complete()) throw std::runtime_error("Rendering framebuffer is incomplete");
             state.framebuffer.bind();
         }
-        Command::set_viewport(info.width, info.height);
+        glViewport(0, 0, static_cast<GLsizei>(info.width), static_cast<GLsizei>(info.height));
         load_attachments(info, default_framebuffer);
     });
     rendering_ = end;
@@ -142,7 +142,7 @@ void CommandBuffer::require_rendering() const {
 void CommandBuffer::bind_pipeline(const PipelineState& pipeline, const Program& program) {
     require_rendering();
     commands_.emplace_back([pipeline, &program](ReplayState&) {
-        Command::apply(pipeline);
+        pipeline.apply();
         program.use();
     });
 }
@@ -162,7 +162,11 @@ void CommandBuffer::bind_sampled_image(std::uint32_t unit, const rhi::ImageView&
 
 void CommandBuffer::draw_indexed(const VertexArray& vao) {
     require_rendering();
-    commands_.emplace_back([&vao](ReplayState&) { Command::draw_indexed(vao); });
+    commands_.emplace_back([&vao](ReplayState&) {
+        vao.bind();
+        glDrawElements(GL_TRIANGLES, static_cast<GLsizei>(vao.index_count()),
+                       static_cast<GLenum>(vao.index_type()), nullptr);
+    });
 }
 
 void CommandBuffer::replay(FrameBuffer& framebuffer) {

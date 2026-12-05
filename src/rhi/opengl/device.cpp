@@ -1,7 +1,6 @@
 #include "rhi/opengl/device.h"
 
 #include "rhi/log.h"
-#include "rhi/opengl/command.h"
 #include "rhi/opengl/command_buffer.h"
 #include "rhi/opengl/debug.h"
 #include "rhi/opengl/frame_buffer.h"
@@ -108,12 +107,14 @@ void Device::upload_image(rhi::Image& image, const ImageUpload& upload) {
 
 void Device::bind_default_framebuffer(std::uint32_t width, std::uint32_t height) {
     FrameBuffer::unbind();
-    Command::set_viewport(width, height);
+    glViewport(0, 0, static_cast<GLsizei>(width), static_cast<GLsizei>(height));
 }
 
 void Device::clear_default_framebuffer(const glm::vec4& color) {
     FrameBuffer::unbind();
-    Command::clear(color);
+    glClearColor(color.r, color.g, color.b, color.a);
+    glClearDepth(1.0);
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 }
 
 void Device::invalidate_pipeline_state() { PipelineState::reset_cache(); }

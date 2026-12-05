@@ -1,10 +1,11 @@
 #pragma once
 
 #include "rhi/command_buffer.h"
-#include "rhi/opengl/command.h"
 #include "rhi/opengl/debug.h"
+#include "rhi/opengl/pipeline_state.h"
 #include "rhi/opengl/program.h"
 #include "rhi/opengl/uniform_buffer.h"
+#include "rhi/opengl/vertex_array.h"
 #include "rhi/sampler.h"
 
 #include <functional>
@@ -25,8 +26,7 @@ public:
     void begin_rendering(RenderingInfo info) override;
     void end_rendering() override;
     void end() override;
-    void begin_default_rendering(std::uint32_t width, std::uint32_t height,
-                                 ColorAttachmentOps color, DepthAttachmentOps depth, const char* name);
+    void begin_default_rendering(std::uint32_t width, std::uint32_t height, ColorAttachmentOps color, DepthAttachmentOps depth, const char* name);
 
     void bind_pipeline(const PipelineState& pipeline, const Program& program);
     void bind_sampled_image(std::uint32_t unit, const rhi::ImageView& view, const rhi::Sampler& sampler);
