@@ -26,22 +26,31 @@ glm::mat4 light_view_projection(const DirectionalLight& light) {
     return projection * view;
 }
 
+struct alignas(16) ShadowSceneUBO {
+    glm::mat4 light_view_proj;
+};
+
+struct alignas(16) ShadowPerDrawUBO {
+    glm::mat4 model;
+};
+
+constexpr std::uint32_t kSceneBinding   = 0;
+constexpr std::uint32_t kPerDrawBinding = 1;
+
 } // namespace
 
-ShadowPass::ShadowPass(rhi::Device& device)
-        : Pass({ .depth_test = true,
-                 .depth_write = true,
-                 .cull = false,
-                 .polygon_offset = true,
-                 .polygon_offset_factor = 2.0f,
-                 .polygon_offset_units = 4.0f }),
-         device_(device)
-{
-    load_shaders(shaders::shadow_vert, shaders::shadow_frag);
-    shadow_sampler_ = device_.create_sampler({ .address_u = rhi::AddressMode::ClampToEdge,
+ShadowPass::ShadowPass(rhi::Device& device) : device_(device) {
+    pipeline_desc_.vertex_layout = mesh_vertex_layout();
+    pipeline_desc_.depth = { .test = true, .write = true };
+    pipeline_desc_.polygon_offset = { .enabled = true, .factor = 2.0f, .units = 4.0f };
+    load_shaders(device, shaders::shadow_vert, shaders::shadow_frag);
+
+    shadow_sampler_ = device.create_sampler({ .address_u = rhi::AddressMode::ClampToEdge,
                                                .address_v = rhi::AddressMode::ClampToEdge,
                                                .address_w = rhi::AddressMode::ClampToEdge,
                                                .compare   = rhi::CompareOp::LessEqual });
+    scene_buf_    = device.create_buffer({ sizeof(ShadowSceneUBO),   rhi::BufferUsage::Uniform });
+    per_draw_buf_ = device.create_buffer({ sizeof(ShadowPerDrawUBO), rhi::BufferUsage::Uniform });
 }
 
 ShadowPass::~ShadowPass() = default;
@@ -52,7 +61,7 @@ bool ShadowPass::enabled(const RenderData& data) const {
 
 void ShadowPass::ensure_target(std::uint32_t map_size) {
     if (target_) {
-        if (target_->attachments().width == map_size) { 
+        if (target_->attachments().width == map_size) {
             return;
         }
         target_->resize(map_size, map_size);
@@ -77,22 +86,28 @@ void ShadowPass::prepare(PassContext& ctx) {
     ctx.light_view_proj_ = light_view_projection(light);
     ctx.shadow_map_.emplace(target_->sampled_depth_view(), shadow_sampler_);
 
+    const ShadowSceneUBO scene{ ctx.light_view_proj_ };
+    device_.upload_buffer(*scene_buf_, std::as_bytes(std::span{ &scene, 1 }));
+
     const auto& output = target_->attachments();
     ctx.commands_.begin_rendering({ .width  = output.width,
                                     .height = output.height,
-                                    .depth  = rhi::RenderingAttachment<rhi::DepthAttachmentOps>{ output.depth, { .load = rhi::LoadOp::Clear, .clear = 1.0f } },
+                                    .depth  = rhi::RenderingAttachment<rhi::DepthAttachmentOps>{
+                                        output.depth, { .load = rhi::LoadOp::Clear, .clear = 1.0f } },
                                     .debug_name = name() });
     bind_pipeline(ctx);
-    ctx.commands_.set_uniform(program_, "u_light_view_proj", ctx.light_view_proj_);
+    ctx.commands_.bind_uniform_buffer(kSceneBinding, *scene_buf_);
 }
 
 void ShadowPass::draw(PassContext& ctx, const DrawItem& item) {
-    if (item.kind_ != RenderItemKind::Mesh) { 
+    if (item.kind_ != RenderItemKind::Mesh) {
         return;
     }
 
-    ctx.commands_.set_uniform(program_, "u_model", item.world_transform_);
-    ctx.commands_.draw_indexed(item.mesh_->vertex_array());
+    const ShadowPerDrawUBO per_draw{ item.world_transform_ };
+    ctx.commands_.update_buffer(*per_draw_buf_, std::as_bytes(std::span{ &per_draw, 1 }));
+    ctx.commands_.bind_uniform_buffer(kPerDrawBinding, *per_draw_buf_);
+    draw_mesh(ctx.commands_, *item.mesh_);
 }
 
 } // namespace vulchovy::render

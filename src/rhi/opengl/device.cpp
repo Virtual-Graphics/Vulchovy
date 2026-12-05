@@ -3,9 +3,11 @@
 #include "rhi/log.h"
 #include "rhi/opengl/command_buffer.h"
 #include "rhi/opengl/debug.h"
+#include "rhi/opengl/device_buffer.h"
 #include "rhi/opengl/frame_buffer.h"
 #include "rhi/opengl/image.h"
 #include "rhi/opengl/image_view.h"
+#include "rhi/opengl/pipeline.h"
 #include "rhi/opengl/pipeline_state.h"
 #include "rhi/opengl/sampler.h"
 
@@ -40,14 +42,26 @@ Device::Device(ProcLoader load_proc) {
     GLint framebuffer_width = 0;
     GLint framebuffer_height = 0;
     GLint viewport_size[2]{};
+    GLint vertex_bindings = 0;
+    GLint vertex_attributes = 0;
+    GLint vertex_stride = 0;
+    GLint vertex_attribute_offset = 0;
     glGetIntegerv(GL_MAX_TEXTURE_SIZE, &texture_size);
     glGetIntegerv(GL_MAX_FRAMEBUFFER_WIDTH, &framebuffer_width);
     glGetIntegerv(GL_MAX_FRAMEBUFFER_HEIGHT, &framebuffer_height);
     glGetIntegerv(GL_MAX_VIEWPORT_DIMS, viewport_size);
+    glGetIntegerv(GL_MAX_VERTEX_ATTRIB_BINDINGS, &vertex_bindings);
+    glGetIntegerv(GL_MAX_VERTEX_ATTRIBS, &vertex_attributes);
+    glGetIntegerv(GL_MAX_VERTEX_ATTRIB_STRIDE, &vertex_stride);
+    glGetIntegerv(GL_MAX_VERTEX_ATTRIB_RELATIVE_OFFSET, &vertex_attribute_offset);
     limits_ = {
         .max_texture_size = static_cast<std::uint32_t>(texture_size),
         .max_render_target_width = static_cast<std::uint32_t>(std::min({ texture_size, framebuffer_width, viewport_size[0] })),
         .max_render_target_height = static_cast<std::uint32_t>(std::min({ texture_size, framebuffer_height, viewport_size[1] })),
+        .max_vertex_bindings = static_cast<std::uint32_t>(vertex_bindings),
+        .max_vertex_attributes = static_cast<std::uint32_t>(vertex_attributes),
+        .max_vertex_stride = static_cast<std::uint32_t>(vertex_stride),
+        .max_vertex_attribute_offset = static_cast<std::uint32_t>(vertex_attribute_offset),
     };
     if (rhi::log::has_logger()) init_debug_output();
     rhi::log::info("OpenGL device initialized: {} ({} / {})",
@@ -76,6 +90,21 @@ void Device::submit(rhi::CommandBuffer& commands) {
         framebuffer_ = std::make_unique<FrameBuffer>();
     }
     native.replay(*framebuffer_);
+}
+
+std::shared_ptr<rhi::GraphicsPipeline> Device::create_graphics_pipeline(const rhi::GraphicsPipelineDesc& desc) {
+    return std::make_shared<GraphicsPipeline>(*this, desc);
+}
+
+std::shared_ptr<rhi::Buffer> Device::create_buffer(const BufferDesc& desc) {
+    return std::make_shared<DeviceBuffer>(*this, desc);
+}
+void Device::upload_buffer(rhi::Buffer& buffer, std::span<const std::byte> bytes, std::size_t offset_bytes) {
+    auto* native = dynamic_cast<DeviceBuffer*>(&buffer);
+    if (!native || &native->device() != this) {
+        throw std::invalid_argument("Buffer belongs to another backend or device");
+    }
+    native->upload(bytes, offset_bytes);
 }
 
 bool Device::supports_image(const ImageDesc& desc) const {
@@ -119,7 +148,7 @@ void Device::clear_default_framebuffer(const glm::vec4& color) {
 
 void Device::invalidate_pipeline_state() { PipelineState::reset_cache(); }
 
-std::unique_ptr<rhi::Device> create_device(ProcLoader load_proc) {
+std::unique_ptr<Device> create_device(ProcLoader load_proc) {
     if (!load_proc) throw std::invalid_argument("An OpenGL function loader is required");
     if (device_active.exchange(true)) throw std::logic_error("Only one OpenGL device may be active");
     try {

@@ -1,16 +1,87 @@
 #include "rhi/opengl/command_buffer.h"
 
 #include "rhi/device.h"
+#include "rhi/opengl/debug.h"
+#include "rhi/opengl/device_buffer.h"
 #include "rhi/opengl/frame_buffer.h"
 #include "rhi/opengl/image_view.h"
+#include "rhi/opengl/pipeline.h"
 #include "rhi/opengl/sampler.h"
+#include "rhi/opengl/vertex_array.h"
 
 #include <algorithm>
 #include <array>
+#include <limits>
 #include <stdexcept>
 
 namespace vulchovy::rhi::gl {
+
+struct CommandBuffer::ReplayState {
+    FrameBuffer& framebuffer;
+    std::optional<DebugScope> debug_scope;
+    std::optional<VertexArray> vertex_array;
+    std::vector<std::uint32_t> enabled_attributes;
+};
+
 namespace {
+
+GLint component_count(VertexFormat format) {
+    switch (format) {
+    case VertexFormat::Float32x2: return 2;
+    case VertexFormat::Float32x3: return 3;
+    }
+    throw std::invalid_argument("Unsupported vertex format");
+}
+
+std::size_t index_element_size(IndexType type) {
+    switch (type) {
+    case IndexType::Uint16: return sizeof(std::uint16_t);
+    case IndexType::Uint32: return sizeof(std::uint32_t);
+    }
+    throw std::invalid_argument("Unsupported index type");
+}
+
+void validate_vertex_layout(const rhi::VertexLayout& layout, const DeviceLimits& limits) {
+    std::vector<std::uint32_t> strides(limits.max_vertex_bindings);
+    for (const auto& binding : layout.bindings) {
+        if (binding.slot >= strides.size() || binding.stride_bytes == 0 ||
+            binding.stride_bytes > limits.max_vertex_stride || strides[binding.slot] != 0) {
+            throw std::invalid_argument("Invalid or duplicate vertex binding");
+        }
+        strides[binding.slot] = binding.stride_bytes;
+    }
+
+    std::vector<bool> locations(limits.max_vertex_attributes);
+    for (const auto& attribute : layout.attributes) {
+        const auto size_bytes = static_cast<std::uint32_t>(component_count(attribute.format)) * sizeof(float);
+        if (attribute.location >= locations.size() || locations[attribute.location] ||
+            attribute.slot >= strides.size() || attribute.offset_bytes > limits.max_vertex_attribute_offset ||
+            attribute.offset_bytes > strides[attribute.slot] || size_bytes > strides[attribute.slot] - attribute.offset_bytes) {
+            throw std::invalid_argument("Vertex attribute has an invalid location, binding, or range");
+        }
+        locations[attribute.location] = true;
+    }
+}
+
+std::shared_ptr<DeviceBuffer> require_geometry_buffer(const rhi::Device& device, const std::shared_ptr<rhi::Buffer>& buffer,
+                                                       BufferUsage usage, std::size_t offset_bytes) {
+    auto native = std::dynamic_pointer_cast<DeviceBuffer>(buffer);
+    if (!native || &native->device() != &device || !has_usage(native->desc().usage, usage)) {
+        throw std::invalid_argument("Buffer has incompatible usage, backend, or device");
+    }
+    if (offset_bytes >= native->desc().size_bytes) {
+        throw std::invalid_argument("Buffer binding offset exceeds the allocation");
+    }
+    return native;
+}
+
+DeviceBuffer& require_device_buffer(const rhi::Device& device, rhi::Buffer& buffer, BufferUsage usage) {
+    auto* native = dynamic_cast<DeviceBuffer*>(&buffer);
+    if (!native || &native->device() != &device || !has_usage(native->desc().usage, usage)) {
+        throw std::invalid_argument("Buffer has incompatible usage, backend, or device");
+    }
+    return *native;
+}
 
 void validate_size(const rhi::Device& device, std::uint32_t width, std::uint32_t height) {
     if (width == 0 || height == 0 || width > device.limits().max_render_target_width ||
@@ -79,21 +150,15 @@ void CommandBuffer::begin() {
 
 void CommandBuffer::begin_rendering(RenderingInfo info) {
     if (!info.color && !info.depth) throw std::invalid_argument("Rendering requires an attachment");
-    if (info.color) validate_attachment(device_, info, info.color->view.get(), ImageViewUsage::ColorAttachment);
-    if (info.depth) validate_attachment(device_, info, info.depth->view.get(), ImageViewUsage::DepthStencilAttachment);
-    if (info.color && info.depth && info.color->view->image().desc().samples != info.depth->view->image().desc().samples) {
-        throw std::invalid_argument("Rendering attachments must have matching sample counts");
+    if (!info.window_output) {
+        if (info.color) validate_attachment(device_, info, info.color->view.get(), ImageViewUsage::ColorAttachment);
+        if (info.depth) validate_attachment(device_, info, info.depth->view.get(), ImageViewUsage::DepthStencilAttachment);
+        if (info.color && info.depth &&
+            info.color->view->image().desc().samples != info.depth->view->image().desc().samples) {
+            throw std::invalid_argument("Rendering attachments must have matching sample counts");
+        }
     }
-    record_rendering(std::move(info), false);
-}
-
-void CommandBuffer::begin_default_rendering(std::uint32_t width, std::uint32_t height,
-                                            ColorAttachmentOps color, DepthAttachmentOps depth, const char* name) {
-    record_rendering({ .width = width,
-                       .height = height,
-                       .color = RenderingAttachment<ColorAttachmentOps>{ {}, color },
-                       .depth = RenderingAttachment<DepthAttachmentOps>{ {}, depth },
-                       .debug_name = name }, true);
+    record_rendering(std::move(info), info.window_output);
 }
 
 void CommandBuffer::record_rendering(RenderingInfo info, bool default_framebuffer) {
@@ -128,6 +193,9 @@ void CommandBuffer::end_rendering() {
         state.debug_scope.reset();
     });
     rendering_.reset();
+    vertex_layout_bindings_.reset();
+    vertex_buffers_.clear();
+    index_buffer_ = {};
 }
 
 void CommandBuffer::end() {
@@ -139,33 +207,132 @@ void CommandBuffer::require_rendering() const {
     if (!rendering_) throw std::logic_error("Command requires an active rendering scope");
 }
 
-void CommandBuffer::bind_pipeline(const PipelineState& pipeline, const Program& program) {
+void CommandBuffer::bind_pipeline(rhi::GraphicsPipeline& pipeline) {
     require_rendering();
-    commands_.emplace_back([pipeline, &program](ReplayState&) {
-        pipeline.apply();
-        program.use();
+    auto& native = require_opengl_graphics_pipeline(pipeline);
+    validate_vertex_layout(native.desc().vertex_layout, device_.limits());
+    auto bindings = native.desc().vertex_layout.bindings;
+    commands_.emplace_back([&native, attributes = native.desc().vertex_layout.attributes](ReplayState& state) {
+        if (!state.vertex_array) {
+            state.vertex_array.emplace();
+            if (!state.vertex_array->valid()) throw std::runtime_error("Could not create OpenGL vertex array");
+        }
+        const auto vao = state.vertex_array->id();
+        for (const auto location : state.enabled_attributes) glDisableVertexArrayAttrib(vao, location);
+        state.enabled_attributes.clear();
+        for (const auto& attribute : attributes) {
+            glVertexArrayAttribFormat(vao, attribute.location, component_count(attribute.format),
+                                      GL_FLOAT, GL_FALSE, attribute.offset_bytes);
+            glVertexArrayAttribBinding(vao, attribute.location, attribute.slot);
+            glEnableVertexArrayAttrib(vao, attribute.location);
+            state.enabled_attributes.push_back(attribute.location);
+        }
+        native.state().apply();
+        native.program().use();
+    });
+    vertex_layout_bindings_ = std::move(bindings);
+}
+
+void CommandBuffer::bind_uniform_buffer(std::uint32_t binding, rhi::Buffer& buffer,
+                                         std::size_t offset_bytes, std::size_t size_bytes) {
+    require_rendering();
+    auto& native = require_device_buffer(device_, buffer, BufferUsage::Uniform);
+    const auto total = native.desc().size_bytes;
+    if (offset_bytes >= total) throw std::invalid_argument("Uniform buffer offset exceeds the allocation");
+    const auto range = size_bytes == 0 ? total - offset_bytes : size_bytes;
+    if (range == 0 || offset_bytes + range > total) {
+        throw std::invalid_argument("Uniform buffer range exceeds the allocation");
+    }
+    commands_.emplace_back([&native, binding, offset_bytes, range](ReplayState&) {
+        glBindBufferRange(GL_UNIFORM_BUFFER, static_cast<GLuint>(binding), native.native_buffer(),
+                           static_cast<GLintptr>(offset_bytes), static_cast<GLsizeiptr>(range));
     });
 }
 
-void CommandBuffer::bind_sampled_image(std::uint32_t unit, const rhi::ImageView& view, const rhi::Sampler& sampler) {
+void CommandBuffer::update_buffer(rhi::Buffer& buffer, std::span<const std::byte> bytes,
+                                  std::size_t offset_bytes) {
+    if (state_ != State::Recording) throw std::logic_error("Cannot update a buffer outside recording");
+    auto& native = require_device_buffer(device_, buffer, BufferUsage::Uniform);
+    const auto total = native.desc().size_bytes;
+    if (offset_bytes > total || bytes.size() > total - offset_bytes) {
+        throw std::invalid_argument("Buffer update exceeds the allocation");
+    }
+    if (bytes.empty()) return;
+    commands_.emplace_back([&native, data = std::vector<std::byte>(bytes.begin(), bytes.end()),
+                            offset_bytes](ReplayState&) {
+        native.upload(data, offset_bytes);
+    });
+}
+
+void CommandBuffer::bind_sampled_image(std::uint32_t slot, const rhi::ImageView& view,
+                                       const rhi::Sampler& sampler) {
     require_rendering();
     if (&view.device() != &device_ || &sampler.device() != &device_ || view.desc().kind != ImageViewUsage::Sampled) {
         throw std::invalid_argument("Sampled image and sampler must belong to the command buffer's device");
     }
     const auto& image_view = require_opengl_image_view(view);
     const auto& native_sampler = require_opengl_sampler(sampler);
-    commands_.emplace_back([unit, &image_view, &native_sampler](ReplayState&) {
-        glBindTextureUnit(unit, image_view.native_texture());
-        glBindSampler(unit, native_sampler.native_sampler());
+    commands_.emplace_back([slot, &image_view, &native_sampler](ReplayState&) {
+        glBindTextureUnit(slot, image_view.native_texture());
+        glBindSampler(slot, native_sampler.native_sampler());
     });
 }
 
-void CommandBuffer::draw_indexed(const VertexArray& vao) {
+void CommandBuffer::bind_vertex_buffer(std::uint32_t slot, std::shared_ptr<rhi::Buffer> buffer, std::size_t offset_bytes) {
     require_rendering();
-    commands_.emplace_back([&vao](ReplayState&) {
+    if (slot >= device_.limits().max_vertex_bindings) throw std::invalid_argument("Invalid vertex buffer slot");
+    auto native = require_geometry_buffer(device_, buffer, BufferUsage::Vertex, offset_bytes);
+    if (slot >= vertex_buffers_.size()) vertex_buffers_.resize(static_cast<std::size_t>(slot) + 1);
+    vertex_buffers_[slot] = { std::move(native), offset_bytes };
+}
+
+void CommandBuffer::bind_index_buffer(std::shared_ptr<rhi::Buffer> buffer, IndexType type, std::size_t offset_bytes) {
+    require_rendering();
+    auto native = require_geometry_buffer(device_, buffer, BufferUsage::Index, offset_bytes);
+    if (offset_bytes % index_element_size(type) != 0) throw std::invalid_argument("Index buffer offset is misaligned");
+    index_buffer_ = { std::move(native), offset_bytes };
+    index_type_ = type;
+}
+
+void CommandBuffer::draw_indexed(std::uint32_t index_count, std::uint32_t first_index, std::int32_t base_vertex) {
+    require_rendering();
+    if (index_count == 0) return;
+    if (!vertex_layout_bindings_ || !index_buffer_.buffer) {
+        throw std::logic_error("Indexed draws require a pipeline and an index buffer");
+    }
+    const auto element_size = index_element_size(index_type_);
+    const auto available_indices = (index_buffer_.buffer->desc().size_bytes - index_buffer_.offset_bytes) / element_size;
+    if (index_count > static_cast<std::uint32_t>(std::numeric_limits<GLsizei>::max()) ||
+        first_index > available_indices || index_count > available_indices - first_index) {
+        throw std::invalid_argument("Indexed draw exceeds the index range");
+    }
+
+    struct DrawVertexBinding {
+        VertexBinding layout;
+        BufferBinding buffer;
+    };
+    std::vector<DrawVertexBinding> vertices;
+    vertices.reserve(vertex_layout_bindings_->size());
+    for (const auto& binding : *vertex_layout_bindings_) {
+        if (binding.slot >= vertex_buffers_.size() || !vertex_buffers_[binding.slot].buffer) {
+            throw std::logic_error("Indexed draw is missing a vertex buffer required by the pipeline");
+        }
+        vertices.push_back({ binding, vertex_buffers_[binding.slot] });
+    }
+    const GLenum native_type = index_type_ == IndexType::Uint16 ? GL_UNSIGNED_SHORT : GL_UNSIGNED_INT;
+    const auto index_offset = index_buffer_.offset_bytes + first_index * element_size;
+    commands_.emplace_back([vertices = std::move(vertices), index = index_buffer_.buffer,
+                            native_type, index_offset, index_count, base_vertex](ReplayState& state) {
+        const auto& vao = *state.vertex_array;
+        for (const auto& binding : vertices) {
+            glVertexArrayVertexBuffer(vao.id(), binding.layout.slot, binding.buffer.buffer->native_buffer(),
+                                      static_cast<GLintptr>(binding.buffer.offset_bytes),
+                                      static_cast<GLsizei>(binding.layout.stride_bytes));
+        }
+        glVertexArrayElementBuffer(vao.id(), index->native_buffer());
         vao.bind();
-        glDrawElements(GL_TRIANGLES, static_cast<GLsizei>(vao.index_count()),
-                       static_cast<GLenum>(vao.index_type()), nullptr);
+        glDrawElementsBaseVertex(GL_TRIANGLES, static_cast<GLsizei>(index_count), native_type,
+                                 reinterpret_cast<const void*>(index_offset), base_vertex);
     });
 }
 

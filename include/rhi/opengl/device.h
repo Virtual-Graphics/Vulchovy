@@ -2,6 +2,7 @@
 
 #include "rhi/device.h"
 
+#include <glm/vec4.hpp>
 #include <memory>
 
 namespace vulchovy::rhi::gl {
@@ -23,6 +24,11 @@ public:
     std::unique_ptr<rhi::CommandBuffer> create_command_buffer() override;
     void submit(rhi::CommandBuffer& commands) override;
 
+    std::shared_ptr<rhi::GraphicsPipeline> create_graphics_pipeline(const rhi::GraphicsPipelineDesc& desc) override;
+
+    std::shared_ptr<rhi::Buffer> create_buffer(const BufferDesc& desc) override;
+    void upload_buffer(rhi::Buffer& buffer, std::span<const std::byte> bytes, std::size_t offset_bytes) override;
+
     bool supports_image(const ImageDesc& desc) const override;
     std::shared_ptr<rhi::Image> create_image(const ImageDesc& desc) override;
     std::shared_ptr<rhi::ImageView> create_image_view(std::shared_ptr<rhi::Image> image, const ImageViewDesc& desc) override;
@@ -30,15 +36,15 @@ public:
 
     void upload_image(rhi::Image& image, const ImageUpload& upload) override;
 
-    void bind_default_framebuffer(std::uint32_t width, std::uint32_t height) override;
-    void clear_default_framebuffer(const glm::vec4& color) override;
-    void invalidate_pipeline_state() override;
+    void bind_default_framebuffer(std::uint32_t width, std::uint32_t height);
+    void clear_default_framebuffer(const glm::vec4& color);
+    void invalidate_pipeline_state();
 
 private:
     DeviceLimits limits_;
     std::unique_ptr<FrameBuffer> framebuffer_;
 };
 
-std::unique_ptr<rhi::Device> create_device(ProcLoader load_proc);
+std::unique_ptr<Device> create_device(ProcLoader load_proc);
 
 } // namespace vulchovy::rhi::gl

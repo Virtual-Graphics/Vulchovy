@@ -1,6 +1,13 @@
 #pragma once
 
+#include "rhi/buffer.h"
+#include "rhi/image_view.h"
+#include "rhi/pipeline.h"
 #include "rhi/rendering_info.h"
+#include "rhi/sampler.h"
+
+#include <cstddef>
+#include <span>
 
 namespace vulchovy::rhi {
 
@@ -15,6 +22,25 @@ public:
     virtual void begin_rendering(RenderingInfo info) = 0;
     virtual void end_rendering() = 0;
     virtual void end() = 0;
+
+    // Binds a compiled graphics pipeline (shaders, vertex layout, raster/depth/blend state).
+    virtual void bind_pipeline(GraphicsPipeline& pipeline) = 0;
+
+    // Binds a uniform buffer range to a numbered binding point.
+    // size_bytes = 0 means the whole buffer from offset_bytes.
+    virtual void bind_uniform_buffer(std::uint32_t binding, Buffer& buffer, std::size_t offset_bytes = 0, std::size_t size_bytes   = 0) = 0;
+
+    // Schedules an upload of bytes into buffer at the given offset.
+    // The copy is deferred: bytes are captured into the command stream
+    // and written at submit time, so per-draw data stays correct.
+    virtual void update_buffer(Buffer& buffer, std::span<const std::byte> bytes, std::size_t offset_bytes = 0) = 0;
+
+    // Binds an image view + sampler pair to a texture unit / binding slot.
+    virtual void bind_sampled_image(std::uint32_t slot, const ImageView& view, const Sampler& sampler) = 0;
+
+    virtual void bind_vertex_buffer(std::uint32_t slot, std::shared_ptr<Buffer> buffer, std::size_t offset_bytes = 0) = 0;
+    virtual void bind_index_buffer(std::shared_ptr<Buffer> buffer, IndexType type, std::size_t offset_bytes = 0) = 0;
+    virtual void draw_indexed(std::uint32_t index_count, std::uint32_t first_index = 0, std::int32_t  base_vertex  = 0) = 0;
 
 protected:
     CommandBuffer() = default;

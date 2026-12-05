@@ -1,14 +1,19 @@
 #pragma once
-#include "rhi/opengl/command_buffer.h"
+
+#include "rhi/command_buffer.h"
+#include "rhi/device.h"
+#include "rhi/pipeline.h"
 #include "render/render_data.h"
 #include "render/resources/texture.h"
+
 #include <cstdint>
 #include <glm/glm.hpp>
+#include <memory>
 #include <optional>
 
 namespace vulchovy::render {
 
-class MeshGPU;
+struct MeshGPU;
 struct Material;
 struct RenderData;
 struct RenderAttachments;
@@ -38,9 +43,9 @@ struct DrawItem {
 // so that later passes can consume their results (e.g. shadow map).
 struct PassContext {
     const RenderData& data_;
-    rhi::gl::CommandBuffer& commands_;
+    rhi::CommandBuffer& commands_;           // public RHI only; no GL types
     const RenderAttachments* attachments_ = nullptr;
-    std::uint32_t output_width_ = 0;
+    std::uint32_t output_width_  = 0;
     std::uint32_t output_height_ = 0;
     std::optional<Texture> shadow_map_;
     glm::mat4 light_view_proj_{ 1.0f };
@@ -61,14 +66,22 @@ public:
     void finish(PassContext& ctx) { ctx.commands_.end_rendering(); }
 
 protected:
-    explicit Pass(const rhi::gl::PipelineState::Spec& pipeline_spec = {});
+    Pass() = default;
 
-    void load_shaders(const char* vertex_source, const char* fragment_source);
+    // Compile shaders and create the pipeline. Call after filling pipeline_desc_.
+    void load_shaders(rhi::Device& device, const char* vertex_source, const char* fragment_source);
+
+    // Open a rendering scope targeting either the offscreen attachments or the
+    // window framebuffer depending on ctx.attachments_.
     void begin_output(PassContext& ctx, rhi::ColorAttachmentOps color, rhi::DepthAttachmentOps depth);
+
     void bind_pipeline(PassContext& ctx);
 
-    rhi::gl::Program program_;
-    rhi::gl::PipelineState pipeline_state_;
+    // Records vertex + index buffer binds and a draw_indexed call for mesh.
+    static void draw_mesh(rhi::CommandBuffer& commands, const MeshGPU& mesh);
+
+    rhi::GraphicsPipelineDesc pipeline_desc_;
+    std::shared_ptr<rhi::GraphicsPipeline> pipeline_;
 };
 
 } // namespace vulchovy::render

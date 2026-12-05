@@ -10,21 +10,30 @@ layout (std140, binding = 0) uniform CameraBlock {
     vec4 u_view_pos;
 };
 
-uniform vec3 u_ambient_color;
-uniform vec3 u_light_direction;
-uniform vec3 u_light_color;
-uniform vec3 u_diffuse;
-uniform vec3 u_specular;
-uniform float u_shininess;
+// Scene-wide data: lighting and shadow parameters.  Updated once per frame.
+layout (std140, binding = 1) uniform SceneBlock {
+    vec4 u_ambient_color;
+    vec4 u_light_direction;
+    vec4 u_light_color;
+    mat4 u_light_view_proj;
+    float u_shadow_enabled;
+    float u_shadow_depth_bias;
+    float u_shadow_normal_bias;
+    float _pad0;
+};
 
-uniform sampler2DShadow u_shadow_map;
-uniform bool u_shadow_enabled;
-uniform mat4 u_light_view_proj;
-uniform float u_shadow_depth_bias;
-uniform float u_shadow_normal_bias;
+// Per-draw data: transform and material.  Bound once per draw call.
+layout (std140, binding = 2) uniform PerDrawBlock {
+    mat4 u_model;
+    mat4 u_normal_matrix;
+    vec4 u_diffuse;
+    vec4 u_specular_shininess; // xyz = specular, w = shininess
+};
+
+layout (binding = 0) uniform sampler2DShadow u_shadow_map;
 
 float compute_shadow(vec3 world_pos, vec3 N, vec3 L) {
-    if (!u_shadow_enabled) {
+    if (u_shadow_enabled < 0.5) {
         return 1.0;
     }
 
@@ -51,18 +60,19 @@ float compute_shadow(vec3 world_pos, vec3 N, vec3 L) {
 
 void main() {
     vec3 N = normalize(v_normal);
-    vec3 L = normalize(-u_light_direction);
+    vec3 L = normalize(-u_light_direction.xyz);
     vec3 V = normalize(u_view_pos.xyz - v_world_pos);
     vec3 H = normalize(L + V);
 
+    const float shininess = max(u_specular_shininess.w, 1.0);
     float diff = max(dot(N, L), 0.0);
-    float spec = diff > 0.0 ? pow(max(dot(N, H), 0.0), max(u_shininess, 1.0)) : 0.0;
+    float spec = diff > 0.0 ? pow(max(dot(N, H), 0.0), shininess) : 0.0;
 
     float shadow = compute_shadow(v_world_pos, N, L);
 
-    vec3 color = u_ambient_color * u_diffuse
-               + shadow * (u_light_color * u_diffuse * diff
-                         + u_light_color * u_specular * spec);
+    vec3 color = u_ambient_color.xyz * u_diffuse.xyz
+               + shadow * (u_light_color.xyz * u_diffuse.xyz * diff
+                         + u_light_color.xyz * u_specular_shininess.xyz * spec);
 
     f_color = vec4(color, 1.0);
 }

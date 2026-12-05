@@ -28,10 +28,13 @@ struct RenderingAttachment {
     Ops ops;
 };
 
-// Renders to the full extent of single-layer 2D views. Stencil is untouched.
+// Renders to the full extent of single-layer 2D views, or to the host's
+// window framebuffer when window_output is set (views are then ignored).
+// Stencil is untouched.
 struct RenderingInfo {
     std::uint32_t width = 0;
     std::uint32_t height = 0;
+    bool window_output = false;
     std::optional<RenderingAttachment<ColorAttachmentOps>> color;
     std::optional<RenderingAttachment<DepthAttachmentOps>> depth;
     std::string debug_name;

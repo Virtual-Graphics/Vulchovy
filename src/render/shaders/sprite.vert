@@ -8,7 +8,14 @@ layout (std140, binding = 0) uniform CameraBlock {
     vec4 u_view_pos;
 };
 
-uniform mat4 u_model;
+// Per-draw data shared with the fragment stage.  Bound once per draw call.
+layout (std140, binding = 1) uniform PerDrawBlock {
+    mat4 u_model;
+    vec4 u_color;
+    vec4 u_uv_rect;
+    vec2 u_flip;
+    vec2 _pad;
+};
 
 out vec2 v_uv;
 

@@ -1,12 +1,14 @@
 #pragma once
-#include "rhi/opengl/index_buffer.h"
-#include "rhi/opengl/uniform_buffer.h"
-#include "rhi/opengl/vertex_array.h"
-#include "rhi/opengl/vertex_buffer.h"
+
+#include "rhi/buffer.h"
 #include "render/pipeline/pass.h"
 #include "render/resources/texture.h"
 
 #include <memory>
+
+namespace vulchovy::rhi {
+class Device;
+} // namespace vulchovy::rhi
 
 namespace vulchovy::render {
 
@@ -21,10 +23,11 @@ public:
     void draw(PassContext& ctx, const DrawItem& item) override;
 
 private:
-    rhi::gl::UniformBuffer camera_ubo_;
-    rhi::gl::VertexBuffer quad_vertices_;
-    rhi::gl::IndexBuffer quad_indices_;
-    rhi::gl::VertexArray quad_vertex_array_;
+    rhi::Device& device_;
+    std::shared_ptr<rhi::Buffer> camera_buf_;    // binding 0: CameraBlock
+    std::shared_ptr<rhi::Buffer> per_draw_buf_;  // binding 1: PerDrawBlock
+    std::shared_ptr<rhi::Buffer> quad_vertices_;
+    std::shared_ptr<rhi::Buffer> quad_indices_;
     std::unique_ptr<Texture> white_texture_;
 };
 

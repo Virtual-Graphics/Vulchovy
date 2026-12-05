@@ -15,7 +15,7 @@ class Device;
 
 namespace vulchovy::render {
 
-class MeshGPU;
+struct MeshGPU;
 class Texture;
 
 // Owns the GPU-side mesh, material, and texture caches for a Renderer.

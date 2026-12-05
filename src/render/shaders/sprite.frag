@@ -3,10 +3,15 @@
 in vec2 v_uv;
 out vec4 f_color;
 
-uniform sampler2D u_texture;
-uniform vec4 u_color;
-uniform vec4 u_uv_rect;
-uniform vec2 u_flip;
+layout (binding = 0) uniform sampler2D u_texture;
+
+layout (std140, binding = 1) uniform PerDrawBlock {
+    mat4 u_model;
+    vec4 u_color;
+    vec4 u_uv_rect;
+    vec2 u_flip;
+    vec2 _pad;
+};
 
 void main() {
     vec2 uv = mix(v_uv, vec2(1.0) - v_uv, u_flip);

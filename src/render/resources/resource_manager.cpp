@@ -1,10 +1,13 @@
 #include "render/resources/resource_manager.h"
 
+#include "rhi/device.h"
 #include "rhi/log.h"
 #include "render/resources/mesh_gpu.h"
 #include "render/resources/texture.h"
 
 #include <atomic>
+#include <limits>
+#include <span>
 #include <stdexcept>
 #include <utility>
 
@@ -26,7 +29,25 @@ ResourceManager::~ResourceManager() {
 }
 
 MeshHandle ResourceManager::create_mesh(const MeshData& data) {
-    auto mesh = std::make_unique<MeshGPU>(data);
+    if (data.indices_.size() > std::numeric_limits<std::uint32_t>::max()) {
+        throw std::invalid_argument("Mesh has too many indices");
+    }
+    if (!data.indices_.empty() && data.vertices_.empty()) {
+        throw std::invalid_argument("Indexed mesh requires vertices");
+    }
+
+    auto mesh = std::make_unique<MeshGPU>();
+    const auto vertices = std::as_bytes(std::span{ data.vertices_ });
+    const auto indices = std::as_bytes(std::span{ data.indices_ });
+    if (!vertices.empty()) {
+        mesh->vertices = device_.create_buffer({ .size_bytes = vertices.size(), .usage = rhi::BufferUsage::Vertex });
+        device_.upload_buffer(*mesh->vertices, vertices);
+    }
+    if (!indices.empty()) {
+        mesh->indices = device_.create_buffer({ .size_bytes = indices.size(), .usage = rhi::BufferUsage::Index });
+        device_.upload_buffer(*mesh->indices, indices);
+    }
+    mesh->index_count = static_cast<std::uint32_t>(data.indices_.size());
     MeshHandle handle{ next_resource_id() };
     meshes_.emplace(handle.value_, std::move(mesh));
     rhi::log::debug("Created mesh {} ({} vertices, {} indices)", handle.value_, data.vertices_.size(), data.indices_.size());

@@ -1,13 +1,19 @@
 #pragma once
-#include "rhi/opengl/uniform_buffer.h"
+
+#include "rhi/buffer.h"
 #include "render/pipeline/pass.h"
-#include "render/resources/material.h"
+
+#include <memory>
+
+namespace vulchovy::rhi {
+class Device;
+} // namespace vulchovy::rhi
 
 namespace vulchovy::render {
 
 class ForwardPass : public Pass {
 public:
-    ForwardPass();
+    explicit ForwardPass(rhi::Device& device);
 
     const char* name() const override { return "ForwardPass"; }
 
@@ -15,9 +21,12 @@ public:
     void draw(PassContext& ctx, const DrawItem& item) override;
 
 private:
-    void set_light(PassContext& ctx);
+    void upload_scene(PassContext& ctx);
 
-    rhi::gl::UniformBuffer camera_ubo_;
+    std::shared_ptr<rhi::Buffer> camera_buf_;    // binding 0: CameraBlock
+    std::shared_ptr<rhi::Buffer> scene_buf_;     // binding 1: SceneBlock
+    std::shared_ptr<rhi::Buffer> per_draw_buf_;  // binding 2: PerDrawBlock
+    rhi::Device& device_;
 };
 
 } // namespace vulchovy::render
