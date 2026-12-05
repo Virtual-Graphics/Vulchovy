@@ -1,26 +1,23 @@
 #pragma once
 
-#include "rhi/buffer.h"
 #include "render/pipeline/pass.h"
-#include "render/resources/texture.h"
 
 #include <memory>
 
-namespace vulchovy::rhi {
-class Device;
-} // namespace vulchovy::rhi
+namespace vulchovy::rhi { class Device; }
 
 namespace vulchovy::render {
 
-class SpritePass : public Pass {
+class SpritePass final : public SpritePassBase {
 public:
     explicit SpritePass(rhi::Device& device);
 
     const char* name() const override { return "SpritePass"; }
-    bool enabled(const RenderData& data) const override;
+    bool enabled(const RenderData& data) const override { return !data.sprites_.empty(); }
 
+protected:
     void prepare(PassContext& ctx) override;
-    void draw(PassContext& ctx, const DrawItem& item) override;
+    void draw(PassContext& ctx, const SpriteDraw& sprite) override;
 
 private:
     rhi::Device& device_;
@@ -28,7 +25,7 @@ private:
     std::shared_ptr<rhi::Buffer> per_draw_buf_;  // binding 1: PerDrawBlock
     std::shared_ptr<rhi::Buffer> quad_vertices_;
     std::shared_ptr<rhi::Buffer> quad_indices_;
-    std::unique_ptr<Texture> white_texture_;
+    std::unique_ptr<Texture>     white_texture_;
 };
 
 } // namespace vulchovy::render

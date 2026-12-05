@@ -2,13 +2,12 @@
 
 #include "rhi/device.h"
 #include "render/render_data.h"
+#include "render/resources/texture.h"
 #include "render/shaders/embedded_shaders.h"
 
-#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <glm/gtc/matrix_transform.hpp>
-#include <iterator>
 #include <span>
 
 namespace vulchovy::render {
@@ -34,25 +33,25 @@ struct SpriteVertex {
 
 constexpr std::uint32_t kCameraBinding  = 0;
 constexpr std::uint32_t kPerDrawBinding = 1;
-constexpr std::uint32_t kTextureSlot     = 0;
+constexpr std::uint32_t kTextureSlot    = 0;
 constexpr std::uint16_t kQuadIndices[]{ 0, 1, 2, 2, 3, 0 };
 
 } // namespace
 
 SpritePass::SpritePass(rhi::Device& device) : device_(device) {
     pipeline_desc_.vertex_layout = {
-        .bindings    = { { 0, sizeof(SpriteVertex) } },
-        .attributes  = {
+        .bindings   = { { 0, sizeof(SpriteVertex) } },
+        .attributes = {
             { 0, 0, rhi::VertexFormat::Float32x2, offsetof(SpriteVertex, position_) },
             { 1, 0, rhi::VertexFormat::Float32x2, offsetof(SpriteVertex, uv_) },
         },
     };
     pipeline_desc_.depth = { .test = true, .write = false };
-    pipeline_desc_.blend = { .enabled = true,
-                              .src_color = rhi::BlendFactor::SrcAlpha,
-                              .dst_color = rhi::BlendFactor::OneMinusSrcAlpha,
-                              .src_alpha = rhi::BlendFactor::One,
-                              .dst_alpha = rhi::BlendFactor::OneMinusSrcAlpha };
+    pipeline_desc_.blend = { .enabled    = true,
+                             .src_color  = rhi::BlendFactor::SrcAlpha,
+                             .dst_color  = rhi::BlendFactor::OneMinusSrcAlpha,
+                             .src_alpha  = rhi::BlendFactor::One,
+                             .dst_alpha  = rhi::BlendFactor::OneMinusSrcAlpha };
     load_shaders(device, shaders::sprite_vert, shaders::sprite_frag);
 
     const SpriteVertex vertices[]{
@@ -75,11 +74,6 @@ SpritePass::SpritePass(rhi::Device& device) : device_(device) {
     white_texture_ = Texture::create_rgba8_2d(device, 1, 1, white);
 }
 
-bool SpritePass::enabled(const RenderData& data) const {
-    return std::any_of(data.items_.begin(), data.items_.end(),
-                       [](const RenderItem& item) { return item.kind_ == RenderItemKind::Sprite; });
-}
-
 void SpritePass::prepare(PassContext& ctx) {
     begin_output(ctx, {}, {});
     bind_pipeline(ctx);
@@ -94,24 +88,19 @@ void SpritePass::prepare(PassContext& ctx) {
     ctx.commands_.bind_uniform_buffer(kCameraBinding, *camera_buf_);
 }
 
-void SpritePass::draw(PassContext& ctx, const DrawItem& item) {
-    if (item.kind_ != RenderItemKind::Sprite) {
-        return;
-    }
-
-    const Sprite& sprite         = item.sprite_;
-    const glm::vec2 pivot_offset = sprite.pivot_ - glm::vec2(0.5f);
-    const glm::mat4 model = item.world_transform_ *
-        glm::translate(glm::mat4(1.0f), glm::vec3(-pivot_offset.x, -pivot_offset.y, 0.0f));
-
-    const Texture& texture = sprite.texture_ != nullptr ? *sprite.texture_ : *white_texture_;
+void SpritePass::draw(PassContext& ctx, const SpriteDraw& s) {
+    const Texture& texture = s.texture != nullptr ? *s.texture : *white_texture_;
     ctx.commands_.bind_sampled_image(kTextureSlot, texture.view(), texture.sampler());
+
+    const glm::vec2 pivot_offset = s.pivot - glm::vec2(0.5f);
+    const glm::mat4 model = s.world_transform *
+        glm::translate(glm::mat4(1.0f), glm::vec3(-pivot_offset.x, -pivot_offset.y, 0.0f));
 
     const SpritePerDrawUBO per_draw{
         model,
-        sprite.color_,
-        sprite.uv_rect_,
-        glm::vec2(sprite.flip_x_ ? 1.0f : 0.0f, sprite.flip_y_ ? 1.0f : 0.0f),
+        s.color,
+        s.uv_rect,
+        s.flip,
         {},
     };
     ctx.commands_.update_buffer(*per_draw_buf_, std::as_bytes(std::span{ &per_draw, 1 }));

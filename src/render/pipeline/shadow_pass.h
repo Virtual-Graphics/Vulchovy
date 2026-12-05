@@ -1,6 +1,5 @@
 #pragma once
 
-#include "rhi/buffer.h"
 #include "render/pipeline/pass.h"
 #include "render/render_target.h"
 
@@ -15,7 +14,7 @@ class Sampler;
 
 namespace vulchovy::render {
 
-class ShadowPass : public Pass {
+class ShadowPass final : public MeshPass {
 public:
     explicit ShadowPass(rhi::Device& device);
     ~ShadowPass() override;
@@ -23,14 +22,15 @@ public:
     const char* name() const override { return "ShadowPass"; }
     bool enabled(const RenderData& data) const override;
 
+protected:
     void prepare(PassContext& ctx) override;
-    void draw(PassContext& ctx, const DrawItem& item) override;
+    void draw(PassContext& ctx, const MeshDraw& mesh) override;
 
 private:
     void ensure_target(std::uint32_t map_size);
 
     rhi::Device& device_;
-    std::optional<RenderTarget> target_;
+    std::optional<RenderTarget>    target_;
     std::shared_ptr<rhi::Sampler>  shadow_sampler_;
     std::shared_ptr<rhi::Buffer>   scene_buf_;     // binding 0: ShadowSceneBlock
     std::shared_ptr<rhi::Buffer>   per_draw_buf_;  // binding 1: PerDrawBlock

@@ -16,9 +16,9 @@ void Pass::load_shaders(rhi::Device& device, const char* vertex_source, const ch
 
 void Pass::begin_output(PassContext& ctx, rhi::ColorAttachmentOps color, rhi::DepthAttachmentOps depth) {
     rhi::RenderingInfo info{
-        .width  = ctx.output_width_,
-        .height = ctx.output_height_,
-        .debug_name = name(),
+        .width       = ctx.output_width_,
+        .height      = ctx.output_height_,
+        .debug_name  = name(),
     };
     if (ctx.attachments_) {
         const auto& target = *ctx.attachments_;
