@@ -15,10 +15,10 @@ Include Vulchovy with `add_subdirectory()` and link `vulchovy::render`. The libr
 
 1. Create and activate an OpenGL context with your window library.
 2. Call `vulchovy::rhi::gl::create_device()` from `rhi/opengl/device.h` with the host's GL procedure lookup callback. Optionally install a `vulchovy::rhi::Logger` with `vulchovy::rhi::set_logger()` before creating the device; without one, logging is a no-op.
-3. Construct `vulchovy::render::Renderer` with the device. Create resources and submit `RenderData` to a device-created render target or to the host's default framebuffer.
-4. Release renderers, render targets, images, views and samplers before the device. Keep the GL context current until they are all destroyed. The current GL backend supports one active device per process.
+3. Construct `vulchovy::render::Renderer` with the device. Submit `RenderData` with caller-owned attachment views or use the host's default framebuffer.
+4. Release renderers, command buffers, images, views and samplers before the device. Keep the GL context current until they are all destroyed. The current GL backend supports one active device per process.
 
-`rhi/device.h`, `rhi/image.h`, `rhi/image_view.h`, `rhi/sampler.h`, `rhi/render_target.h`, and `render/renderer.h` define the common API. OpenGL-specific setup lives in `rhi/opengl/` under `vulchovy::rhi::gl`. The current pass implementation is OpenGL-specific; this resource boundary leaves room for future Vulkan and D3D12 backends, command submission, and synchronization.
+`rhi/device.h`, `rhi/image.h`, `rhi/image_view.h`, `rhi/sampler.h`, `rhi/command_buffer.h`, and `render/renderer.h` define the common API. OpenGL-specific setup and draw commands live in `rhi/opengl/` under `vulchovy::rhi::gl`.
 
 ## Images and sampling
 
@@ -40,11 +40,17 @@ auto sampler = device->create_sampler({ .address_u = AddressMode::ClampToEdge,
 
 Views keep their image alive, but neither views nor images keep the device or host context alive. The initial backend supports 2D images with one array layer and one sample, same-format views, and color mip uploads. Unsupported shapes and combinations throw instead of silently changing the description. `supports_image()` checks descriptor and format capabilities before allocation; allocation can still fail due to memory availability.
 
+`Device::create_default_image_view()` uses the image format and chooses the aspect for the requested view kind at mip 0 and layer 0 of a 2D image.
+
 Uploads cover a complete mip/layer, interpret bytes in the image format, and accept an optional row pitch in whole pixels. Source bytes may be released after the call returns. The initialization helper can later use staging buffers and command copies; it is not a command submission or barrier API. OpenGL pixel-unpack state and buffer bindings are restored after upload.
 
-Render targets create their attachment and sampled views through the device and do not own samplers. `color_view()` and `depth_view()` expose sampled views; `color_attachment()` and `depth_attachment()` expose attachment views. Resizing creates new immutable images/views. Retained shared views remain valid with the old dimensions and contents; failed resizing leaves the previous target usable.
+## Rendering
 
-For a host using the OpenGL ImGui backend, include `rhi/opengl/interop.h` and call `vulchovy::rhi::gl::texture_name(*target->color_view())`. This returns a borrowed native name without exposing GLAD in the common interface. Keep the view alive until the host has finished using it. A different graphics backend needs its own host adapter.
+For offscreen rendering, `render::RenderTarget` creates and resizes color and/or depth images. Pass `&target.attachments()` to the renderer. Set `sample_color` or `sample_depth` in the target spec to expose the corresponding sampled view. Retained views keep their original storage alive after a resize. Callers that already own compatible views can construct `render::RenderAttachments` directly.
+
+A command buffer is recorded between `begin()` and `end()` and submitted once with `Device::submit()`. Each `begin_rendering()` records the attachment views and their load and store operations. OpenGL replays the buffer in order on the current context at submission. Attachment views are retained through replay. Callers of the OpenGL-specific drawing methods keep borrowed draw resources alive through submission.
+
+For a host using the OpenGL ImGui backend, make a sampled view of the color image and retrieve its native name through `rhi/opengl/image_view.h`. Keep the sampled view alive until the host has finished using it.
 
 ## GLFW example
 

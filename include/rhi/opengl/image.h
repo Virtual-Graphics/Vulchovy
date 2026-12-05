@@ -26,16 +26,16 @@ void label_texture(GLuint texture, std::string_view name);
 
 class Image final : public rhi::Image, private Object {
 public:
-    Image(const Device& device, const ImageDesc& desc);
+    Image(const rhi::Device& device, const ImageDesc& desc);
     Image(const Image&) = delete;
     Image& operator=(const Image&) = delete;
 
     const ImageDesc& desc() const noexcept override { return desc_; }
-    const Device& device() const noexcept override { return *device_; }
+    const rhi::Device& device() const noexcept override { return *device_; }
     GLuint native_texture() const noexcept { return id_; }
 
 private:
-    const Device* device_;
+    const rhi::Device* device_;
     ImageDesc desc_;
 };
 

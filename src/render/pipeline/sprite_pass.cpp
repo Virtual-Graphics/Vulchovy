@@ -1,10 +1,5 @@
 #include "render/pipeline/sprite_pass.h"
 
-#include "rhi/device.h"
-#include "rhi/opengl/command.h"
-#include "rhi/opengl/frame_buffer.h"
-#include "rhi/opengl/image_view.h"
-#include "rhi/opengl/sampler.h"
 #include "render/render_data.h"
 #include "render/shaders/embedded_shaders.h"
 
@@ -13,7 +8,6 @@
 #include <cstdint>
 #include <glad/glad.h>
 #include <glm/gtc/matrix_transform.hpp>
-#include <span>
 #include <vector>
 
 namespace vulchovy::render {
@@ -65,15 +59,8 @@ SpritePass::SpritePass(rhi::Device& device)
     quad_vertex_array_.set_vertex_buffer(quad_vertices_, layout);
     quad_vertex_array_.set_index_buffer(quad_indices_);
 
-    auto white_image = device.create_image({ .format = rhi::ImageFormat::RGBA8UNorm,
-                                            .usage = rhi::ImageUsage::Sampled | rhi::ImageUsage::TransferDestination });
     const std::uint8_t white[4]{ 255, 255, 255, 255 };
-    device.upload_image(*white_image, { .bytes = std::as_bytes(std::span(white)) });
-    auto white_view = device.create_image_view(std::move(white_image), { .format = rhi::ImageFormat::RGBA8UNorm });
-    auto sampler = device.create_sampler({ .address_u = rhi::AddressMode::ClampToEdge,
-                                          .address_v = rhi::AddressMode::ClampToEdge,
-                                          .address_w = rhi::AddressMode::ClampToEdge });
-    white_texture_ = std::make_unique<Texture>(std::move(white_view), std::move(sampler));
+    white_texture_ = Texture::create_rgba8_2d(device, 1, 1, white);
 }
 
 bool SpritePass::enabled(const RenderData& data) const {
@@ -81,48 +68,31 @@ bool SpritePass::enabled(const RenderData& data) const {
 }
 
 void SpritePass::prepare(PassContext& ctx) {
-    if (ctx.target_ != nullptr) {
-        ctx.target_->bind();
-    } else {
-        rhi::gl::FrameBuffer::unbind();
-        rhi::gl::Command::set_viewport(static_cast<std::uint32_t>(ctx.viewport_.z), static_cast<std::uint32_t>(ctx.viewport_.w));
-    }
-
-    bind_pipeline();
+    begin_output(ctx, {}, {});
+    bind_pipeline(ctx);
 
     const CameraUBO camera{ ctx.data_.camera_.projection_ * ctx.data_.camera_.view_, glm::vec4(ctx.data_.camera_.position_, 1.0f) };
-    camera_ubo_.set_sub_data(camera);
-    camera_ubo_.bind_base(0);
-
-    program_.set("u_texture", static_cast<int>(kTextureUnit));
-    quad_vertex_array_.bind();
+    ctx.commands_.update_uniform_buffer(camera_ubo_, 0, camera);
+    ctx.commands_.set_uniform(program_, "u_texture", static_cast<int>(kTextureUnit));
 }
 
 void SpritePass::draw(PassContext& ctx, const DrawItem& item) {
-    if (item.kind_ != RenderItemKind::Sprite) return;
+    if (item.kind_ != RenderItemKind::Sprite) {
+        return;
+    }
 
     const Sprite& sprite         = item.sprite_;
     const glm::vec2 pivot_offset = sprite.pivot_ - glm::vec2(0.5f);
     const glm::mat4 model = item.world_transform_ * glm::translate(glm::mat4(1.0f), glm::vec3(-pivot_offset.x, -pivot_offset.y, 0.0f));
 
     const Texture& texture = sprite.texture_ != nullptr ? *sprite.texture_ : *white_texture_;
-    const auto& gl_view = rhi::gl::require_opengl_image_view(texture.view());
-    const auto& gl_sampler = rhi::gl::require_opengl_sampler(texture.sampler());
-    glBindTextureUnit(kTextureUnit, gl_view.native_texture());
-    glBindSampler(kTextureUnit, gl_sampler.native_sampler());
-
-    program_.set("u_model", model);
-    program_.set("u_color", sprite.color_);
-    program_.set("u_uv_rect", sprite.uv_rect_);
-    program_.set("u_flip", glm::vec2(sprite.flip_x_ ? 1.0f : 0.0f, sprite.flip_y_ ? 1.0f : 0.0f));
-
-    rhi::gl::Command::draw_indexed(quad_vertex_array_);
-}
-
-void SpritePass::finish(PassContext& ctx) {
-    rhi::gl::Program::unuse();
-    rhi::gl::VertexArray::unbind();
-    rhi::gl::FrameBuffer::unbind();
+    auto& commands = ctx.commands_;
+    commands.bind_sampled_image(kTextureUnit, texture.view(), texture.sampler());
+    commands.set_uniform(program_, "u_model", model);
+    commands.set_uniform(program_, "u_color", sprite.color_);
+    commands.set_uniform(program_, "u_uv_rect", sprite.uv_rect_);
+    commands.set_uniform(program_, "u_flip", glm::vec2(sprite.flip_x_ ? 1.0f : 0.0f, sprite.flip_y_ ? 1.0f : 0.0f));
+    commands.draw_indexed(quad_vertex_array_);
 }
 
 } // namespace vulchovy::render

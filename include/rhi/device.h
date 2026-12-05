@@ -1,8 +1,8 @@
 #pragma once
 
+#include "rhi/command_buffer.h"
 #include "rhi/image.h"
 #include "rhi/image_view.h"
-#include "rhi/render_target.h"
 #include "rhi/sampler.h"
 
 #include <cstdint>
@@ -22,15 +22,19 @@ class Device {
 public:
     virtual ~Device() = default;
     virtual const DeviceLimits& limits() const = 0;
-    virtual std::unique_ptr<RenderTarget> create_render_target(const RenderTarget::Spec& spec) = 0;
+    virtual std::unique_ptr<CommandBuffer> create_command_buffer() = 0;
+    // Issues a finished command buffer. Return does not imply GPU completion.
+    virtual void submit(CommandBuffer& commands) = 0;
 
     virtual bool supports_image(const ImageDesc& desc) const = 0;
     virtual std::shared_ptr<Image> create_image(const ImageDesc& desc) = 0;
     virtual std::shared_ptr<ImageView> create_image_view(std::shared_ptr<Image> image, const ImageViewDesc& desc) = 0;
+    // Uses the image format and the aspect for this view kind, at mip 0 and layer 0 of a 2D image.
+    std::shared_ptr<ImageView> create_default_image_view(std::shared_ptr<Image> image, ImageViewUsage kind);
     virtual std::shared_ptr<Sampler> create_sampler(const SamplerDesc& desc) = 0;
 
     // Initialization helper for ResourceManager and the default white texture.
-    // Can use staging buffers and copy commands once CommandList is introduced.
+    // Can use staging buffers once copy commands are introduced.
     // Source bytes may be released on return; uploads cover a complete 2D color mip/layer.
     virtual void upload_image(Image& image, const ImageUpload& upload) = 0;
 

@@ -1,14 +1,10 @@
 #include "render/resources/resource_manager.h"
 
-#include "rhi/device.h"
 #include "rhi/log.h"
 #include "render/resources/mesh_gpu.h"
 #include "render/resources/texture.h"
 
 #include <atomic>
-#include <cstddef>
-#include <limits>
-#include <span>
 #include <stdexcept>
 #include <utility>
 
@@ -81,34 +77,12 @@ const Material* ResourceManager::find_material(MaterialHandle handle) const {
 }
 
 TextureHandle ResourceManager::create_texture(const TextureData& texture) {
-    if (texture.width_ == 0 || texture.height_ == 0) {
-        throw std::invalid_argument("Texture dimensions must be non-zero");
-    }
     if (texture.format_ != TextureFormat::RGBA8) {
         throw std::invalid_argument("Unsupported texture format");
     }
-
-    constexpr auto max     = std::numeric_limits<std::uint64_t>::max();
-    const auto pixel_count = static_cast<std::uint64_t>(texture.width_) * static_cast<std::uint64_t>(texture.height_);
-    if (pixel_count > max / 4) {
-        throw std::invalid_argument("Texture is too large");
-    }
-    const std::uint64_t expected = pixel_count * 4;
-    if (texture.pixels_.size() != expected) {
-        throw std::invalid_argument("Texture pixel data has an invalid size");
-    }
-
-    auto image = device_.create_image({ .format = rhi::ImageFormat::RGBA8UNorm,
-                                       .extent = { texture.width_, texture.height_, 1 },
-                                       .usage = rhi::ImageUsage::Sampled | rhi::ImageUsage::TransferDestination });
-    device_.upload_image(*image, { .bytes = std::as_bytes(std::span(texture.pixels_)) });
-    auto view = device_.create_image_view(std::move(image), { .format = rhi::ImageFormat::RGBA8UNorm });
-    auto sampler = device_.create_sampler({ .address_u = rhi::AddressMode::ClampToEdge,
-                                           .address_v = rhi::AddressMode::ClampToEdge,
-                                           .address_w = rhi::AddressMode::ClampToEdge });
-
+    auto gpu_texture = Texture::create_rgba8_2d(device_, texture.width_, texture.height_, texture.pixels_);
     TextureHandle handle{ next_resource_id() };
-    textures_.emplace(handle.value_, std::make_unique<Texture>(std::move(view), std::move(sampler)));
+    textures_.emplace(handle.value_, std::move(gpu_texture));
     rhi::log::debug("Created texture {} ({}x{})", handle.value_, texture.width_, texture.height_);
     return handle;
 }

@@ -13,10 +13,9 @@ public:
 
     void prepare(PassContext& ctx) override;
     void draw(PassContext& ctx, const DrawItem& item) override;
-    void finish(PassContext& ctx) override;
 
 private:
-    void set_light(const RenderData& data);
+    void set_light(PassContext& ctx);
 
     rhi::gl::UniformBuffer camera_ubo_;
 };

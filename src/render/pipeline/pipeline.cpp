@@ -1,8 +1,7 @@
 #include "render/pipeline/pipeline.h"
 
 
-#include "rhi/opengl/command.h"
-#include "rhi/opengl/debug.h"
+#include "rhi/device.h"
 #include "render/pipeline/forward_pass.h"
 #include "render/pipeline/shadow_pass.h"
 #include "render/pipeline/sprite_pass.h"
@@ -10,28 +9,33 @@
 
 namespace vulchovy::render {
 
-Pipeline::Pipeline(rhi::Device& device) {
+Pipeline::Pipeline(rhi::Device& device) : device_(device) {
     passes_.push_back(std::make_unique<ShadowPass>(device));
     passes_.push_back(std::make_unique<ForwardPass>());
     passes_.push_back(std::make_unique<SpritePass>(device));
 }
 
-void Pipeline::render(const RenderData& data, rhi::RenderTarget* target,
+void Pipeline::render(const RenderData& data, const RenderAttachments* attachments,
         const std::vector<DrawItem>& items) {
-    PassContext ctx{ .data_ = data, .target_ = target, .viewport_ = rhi::gl::Command::viewport() };
+    auto commands = device_.create_command_buffer();
+    PassContext ctx{ .data_ = data, .commands_ = rhi::gl::require_opengl_command_buffer(*commands),
+                     .attachments_ = attachments, .viewport_ = rhi::gl::Command::viewport() };
+    if (!attachments && (ctx.viewport_.z <= 0 || ctx.viewport_.w <= 0)) return;
 
+    commands->begin();
     for (const auto& pass: passes_) {
         if (!pass->enabled(data)) {
             continue;
         }
 
-        rhi::gl::DebugScope scope(pass->name());
         pass->prepare(ctx);
         for (const DrawItem& item: items) {
             pass->draw(ctx, item);
         }
         pass->finish(ctx);
     }
+    commands->end();
+    device_.submit(*commands);
 }
 
 } // namespace vulchovy::render

@@ -22,15 +22,14 @@ struct Renderer::Impl final {
     void destroy_material(MaterialHandle material);
     TextureHandle create_texture(const TextureData& texture);
     void destroy_texture(TextureHandle texture);
-    void render(const RenderData& data, rhi::RenderTarget* target);
+    void render(const RenderData& data, const RenderAttachments* attachments);
 
 private:
-    rhi::Device& device_;
     ResourceManager resources_;
     Pipeline pipeline_;
 };
 
-Renderer::Impl::Impl(rhi::Device& device) : device_(device), resources_(device), pipeline_(device) {
+Renderer::Impl::Impl(rhi::Device& device) : resources_(device), pipeline_(device) {
     rhi::log::debug("Renderer: initialized");
 }
 
@@ -44,11 +43,8 @@ void Renderer::Impl::destroy_material(MaterialHandle material) { resources_.dest
 TextureHandle Renderer::Impl::create_texture(const TextureData& texture) { return resources_.create_texture(texture); }
 void Renderer::Impl::destroy_texture(TextureHandle texture) { resources_.destroy_texture(texture); }
 
-void Renderer::Impl::render(const RenderData& data, rhi::RenderTarget* target) {
+void Renderer::Impl::render(const RenderData& data, const RenderAttachments* attachments) {
     rhi::gl::DebugScope scope("Renderer::render");
-    if (target && &target->device() != &device_) {
-        throw std::invalid_argument("Render target belongs to a different device");
-    }
 
     std::vector<DrawItem> items;
     items.reserve(data.items_.size());
@@ -96,7 +92,7 @@ void Renderer::Impl::render(const RenderData& data, rhi::RenderTarget* target) {
         return a_sprite && a.sprite_.sorting_order_ < b.sprite_.sorting_order_;
     });
 
-    pipeline_.render(data, target, items);
+    pipeline_.render(data, attachments, items);
 }
 
 Renderer::Renderer(rhi::Device& device) : impl_(std::make_unique<Impl>(device)) {}
@@ -109,6 +105,6 @@ void Renderer::update_material(MaterialHandle handle, const Material& material) 
 void Renderer::destroy_material(MaterialHandle handle) { impl_->destroy_material(handle); }
 TextureHandle Renderer::create_texture(const TextureData& texture) { return impl_->create_texture(texture); }
 void Renderer::destroy_texture(TextureHandle handle) { impl_->destroy_texture(handle); }
-void Renderer::render(const RenderData& data, rhi::RenderTarget* target) { impl_->render(data, target); }
+void Renderer::render(const RenderData& data, const RenderAttachments* attachments) { impl_->render(data, attachments); }
 
 } // namespace vulchovy::render

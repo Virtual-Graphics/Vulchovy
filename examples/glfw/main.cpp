@@ -4,11 +4,13 @@
 
 #include "rhi/log.h"
 #include "rhi/opengl/device.h"
+#include "rhi/opengl/image_view.h"
 #include "render/renderer.h"
 
 #include <array>
 #include <iostream>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string_view>
 
@@ -36,13 +38,14 @@ void run(GLFWwindow* window, bool smoke_test) {
     data.items_.push_back({ .mesh_ = mesh, .material_ = material });
 
     if (smoke_test) {
-        auto target = device->create_render_target({ .width = 64, .height = 64 });
-        renderer.render(data, target.get());
-        target->bind();
+        using namespace vulchovy::rhi;
+        const vulchovy::render::RenderTarget target(*device, { .width = 64, .height = 64, .depth_format = std::nullopt });
+        renderer.render(data, &target.attachments());
+        const GLuint texture = gl::require_opengl_image_view(*target.attachments().color).native_texture();
         std::array<unsigned char, 4> center{};
         std::array<unsigned char, 4> background{};
-        glReadPixels(32, 32, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, center.data());
-        glReadPixels(0, 0, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, background.data());
+        glGetTextureSubImage(texture, 0, 32, 32, 0, 1, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, 4, center.data());
+        glGetTextureSubImage(texture, 0, 0, 0, 0, 1, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, 4, background.data());
         if (glGetError() != GL_NO_ERROR || center[0] < 100 || center[0] <= center[1] || background[0] != 0) {
             throw std::runtime_error("Offscreen triangle did not produce the expected pixels");
         }

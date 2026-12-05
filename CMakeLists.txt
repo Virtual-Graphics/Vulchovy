@@ -30,18 +30,21 @@ configure_file(
 )
 
 add_library(vulchovy STATIC
+    src/rhi/device.cpp
     src/rhi/log.cpp
     src/rhi/opengl/command.cpp
+    src/rhi/opengl/command_buffer.cpp
     src/rhi/opengl/frame_buffer.cpp
-    src/rhi/opengl/render_target.cpp
     src/rhi/opengl/image.cpp
     src/rhi/opengl/image_view.cpp
     src/rhi/opengl/device.cpp
     src/rhi/opengl/pipeline_state.cpp
     src/rhi/opengl/sampler.cpp
     src/render/camera.cpp
+    src/render/render_target.cpp
     src/render/renderer.cpp
     src/render/resources/resource_manager.cpp
+    src/render/resources/texture.cpp
     src/render/pipeline/forward_pass.cpp
     src/render/pipeline/pass.cpp
     src/render/pipeline/pipeline.cpp

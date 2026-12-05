@@ -7,7 +7,7 @@ namespace vulchovy::rhi::gl {
 
 class Sampler final : public rhi::Sampler, private Object {
 public:
-    Sampler(const Device& device, const SamplerDesc& desc);
+    Sampler(const rhi::Device& device, const SamplerDesc& desc);
 
     Sampler(const Sampler&) = delete;
     Sampler& operator=(const Sampler&) = delete;
@@ -15,11 +15,11 @@ public:
     Sampler& operator=(Sampler&&) = delete;
 
     const SamplerDesc& desc() const noexcept override { return desc_; }
-    const Device& device() const noexcept override { return *device_; }
+    const rhi::Device& device() const noexcept override { return *device_; }
     GLuint native_sampler() const noexcept { return id_; }
 
 private:
-    const Device* device_;
+    const rhi::Device* device_;
     SamplerDesc desc_;
 };
 

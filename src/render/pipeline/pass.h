@@ -1,20 +1,17 @@
 #pragma once
-#include "rhi/opengl/pipeline_state.h"
-#include "rhi/opengl/program.h"
+#include "rhi/opengl/command_buffer.h"
 #include "render/render_data.h"
+#include "render/resources/texture.h"
 #include <cstdint>
 #include <glm/glm.hpp>
-
-namespace vulchovy::rhi {
-class RenderTarget;
-}
+#include <optional>
 
 namespace vulchovy::render {
 
 class MeshGPU;
-class Texture;
 struct Material;
 struct RenderData;
+struct RenderAttachments;
 
 struct Sprite {
     const Texture* texture_ = nullptr;
@@ -41,9 +38,10 @@ struct DrawItem {
 // so that later passes can consume their results (e.g. shadow map).
 struct PassContext {
     const RenderData& data_;
-    rhi::RenderTarget* target_ = nullptr;
+    rhi::gl::CommandBuffer& commands_;
+    const RenderAttachments* attachments_ = nullptr;
     glm::ivec4 viewport_{ 0, 0, 1, 1 };
-    const Texture* shadow_map_ = nullptr;
+    std::optional<Texture> shadow_map_;
     glm::mat4 light_view_proj_{ 1.0f };
 };
 
@@ -59,13 +57,14 @@ public:
 
     virtual void prepare(PassContext& ctx) = 0;
     virtual void draw(PassContext& ctx, const DrawItem& item) = 0;
-    virtual void finish(PassContext& ctx) = 0;
+    void finish(PassContext& ctx) { ctx.commands_.end_rendering(); }
 
 protected:
     explicit Pass(const rhi::gl::PipelineState::Spec& pipeline_spec = {});
 
     void load_shaders(const char* vertex_source, const char* fragment_source);
-    void bind_pipeline();
+    void begin_output(PassContext& ctx, rhi::ColorAttachmentOps color, rhi::DepthAttachmentOps depth);
+    void bind_pipeline(PassContext& ctx);
 
     rhi::gl::Program program_;
     rhi::gl::PipelineState pipeline_state_;

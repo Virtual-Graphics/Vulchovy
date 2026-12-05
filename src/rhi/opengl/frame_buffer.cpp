@@ -32,18 +32,37 @@ void FrameBuffer::unbind() { glBindFramebuffer(GL_FRAMEBUFFER, 0); }
 
 
 void FrameBuffer::attach_color(const rhi::ImageView& view, std::uint32_t index) {
-    require_attachment(view, ImageViewKind::ColorAttachment, ImageAspect::Color);
+    require_attachment(view, ImageViewUsage::ColorAttachment, ImageAspect::Color);
     glNamedFramebufferTexture(id_, GL_COLOR_ATTACHMENT0 + index, require_opengl_image_view(view).native_texture(), 0);
 }
 
 void FrameBuffer::attach_depth(const rhi::ImageView& view) {
-    require_attachment(view, ImageViewKind::DepthStencilAttachment, ImageAspect::Depth);
+    require_attachment(view, ImageViewUsage::DepthStencilAttachment, ImageAspect::Depth);
     glNamedFramebufferTexture(id_, GL_DEPTH_ATTACHMENT, require_opengl_image_view(view).native_texture(), 0);
 }
 
 void FrameBuffer::attach_depth_stencil(const rhi::ImageView& view) {
-    require_attachment(view, ImageViewKind::DepthStencilAttachment, ImageAspect::DepthStencil);
+    require_attachment(view, ImageViewUsage::DepthStencilAttachment, ImageAspect::DepthStencil);
     glNamedFramebufferTexture(id_, GL_DEPTH_STENCIL_ATTACHMENT, require_opengl_image_view(view).native_texture(), 0);
+}
+
+void FrameBuffer::set_rendering_attachments(const rhi::ImageView* color, const rhi::ImageView* depth) {
+    if (color) {
+        attach_color(*color);
+    } else {
+        glNamedFramebufferTexture(id_, GL_COLOR_ATTACHMENT0, 0, 0);
+    }
+    const GLenum color_buffer = color ? GL_COLOR_ATTACHMENT0 : GL_NONE;
+    glNamedFramebufferDrawBuffer(id_, color_buffer);
+    glNamedFramebufferReadBuffer(id_, color_buffer);
+
+    // Clear the stencil binding as well when replacing a packed attachment.
+    glNamedFramebufferTexture(id_, GL_DEPTH_STENCIL_ATTACHMENT, 0, 0);
+    if (depth && depth->desc().aspect == ImageAspect::DepthStencil) {
+        attach_depth_stencil(*depth);
+    } else if (depth) {
+        attach_depth(*depth);
+    }
 }
 
 void FrameBuffer::clear_color(const glm::vec4& color, std::uint32_t index) const {
@@ -61,7 +80,7 @@ void FrameBuffer::clear_stencil(std::int32_t stencil) const {
 
 
 
-void FrameBuffer::require_attachment(const rhi::ImageView& view, ImageViewKind kind, ImageAspect aspect) {
+void FrameBuffer::require_attachment(const rhi::ImageView& view, ImageViewUsage kind, ImageAspect aspect) {
     if (view.desc().kind != kind || view.desc().aspect != aspect) {
         throw std::invalid_argument("Framebuffer attachment view has an incompatible kind or aspect");
     }

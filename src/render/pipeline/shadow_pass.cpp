@@ -2,10 +2,8 @@
 
 #include "rhi/device.h"
 #include "rhi/log.h"
-#include "rhi/opengl/command.h"
 #include "render/render_data.h"
 #include "render/resources/mesh_gpu.h"
-#include "render/resources/texture.h"
 #include "render/shaders/embedded_shaders.h"
 #include <glm/gtc/matrix_transform.hpp>
 
@@ -32,16 +30,18 @@ glm::mat4 light_view_projection(const DirectionalLight& light) {
 
 ShadowPass::ShadowPass(rhi::Device& device)
         : Pass({ .depth_test = true,
-              .depth_write = true,
-              .cull = false,
-              .polygon_offset = true,
-              .polygon_offset_factor = 2.0f,
-              .polygon_offset_units = 4.0f }), device_(device) {
+                 .depth_write = true,
+                 .cull = false,
+                 .polygon_offset = true,
+                 .polygon_offset_factor = 2.0f,
+                 .polygon_offset_units = 4.0f }),
+         device_(device)
+{
     load_shaders(shaders::shadow_vert, shaders::shadow_frag);
     shadow_sampler_ = device_.create_sampler({ .address_u = rhi::AddressMode::ClampToEdge,
-                                              .address_v = rhi::AddressMode::ClampToEdge,
-                                              .address_w = rhi::AddressMode::ClampToEdge,
-                                              .compare = rhi::CompareOp::LessEqual });
+                                               .address_v = rhi::AddressMode::ClampToEdge,
+                                               .address_w = rhi::AddressMode::ClampToEdge,
+                                               .compare   = rhi::CompareOp::LessEqual });
 }
 
 ShadowPass::~ShadowPass() = default;
@@ -51,19 +51,22 @@ bool ShadowPass::enabled(const RenderData& data) const {
 }
 
 void ShadowPass::ensure_target(std::uint32_t map_size) {
-    if (target_ && map_size_ == map_size) {
-        return;
+    if (target_) {
+        if (target_->attachments().width == map_size) { 
+            return;
+        }
+        target_->resize(map_size, map_size);
+    } else {
+        // 深度附件和采样视图共享同一张 D32Float 图像。
+        target_.emplace(device_, RenderTarget::Spec{
+            .width = map_size,
+            .height = map_size,
+            .color_format = std::nullopt,
+            .depth_format = rhi::ImageFormat::D32Float,
+            .sample_depth = true,
+            .debug_name = "shadow map",
+        });
     }
-
-    auto target = device_.create_render_target({ .width = map_size,
-                                                .height = map_size,
-                                                .color_format = std::nullopt,
-                                                .depth_format = rhi::ImageFormat::D32Float,
-                                                .debug_name = "shadow map" });
-    auto texture = std::make_unique<Texture>(target->depth_view(), shadow_sampler_);
-    shadow_texture_ = std::move(texture);
-    target_ = std::move(target);
-    map_size_ = map_size;
     rhi::log::debug("Shadow map created: {}x{}", map_size, map_size);
 }
 
@@ -72,22 +75,24 @@ void ShadowPass::prepare(PassContext& ctx) {
 
     ensure_target(light.shadow_.map_size_);
     ctx.light_view_proj_ = light_view_projection(light);
-    ctx.shadow_map_ = shadow_texture_.get();
+    ctx.shadow_map_.emplace(target_->sampled_depth_view(), shadow_sampler_);
 
-    target_->bind();
-    bind_pipeline();
-    target_->clear(glm::vec4{}, 1.0f);
-
-    program_.set("u_light_view_proj", ctx.light_view_proj_);
+    const auto& output = target_->attachments();
+    ctx.commands_.begin_rendering({ .width  = output.width,
+                                    .height = output.height,
+                                    .depth  = rhi::RenderingAttachment<rhi::DepthAttachmentOps>{ output.depth, { .load = rhi::LoadOp::Clear, .clear = 1.0f } },
+                                    .debug_name = name() });
+    bind_pipeline(ctx);
+    ctx.commands_.set_uniform(program_, "u_light_view_proj", ctx.light_view_proj_);
 }
 
 void ShadowPass::draw(PassContext& ctx, const DrawItem& item) {
-    if (item.kind_ != RenderItemKind::Mesh) return;
+    if (item.kind_ != RenderItemKind::Mesh) { 
+        return;
+    }
 
-    program_.set("u_model", item.world_transform_);
-    rhi::gl::Command::draw_indexed(item.mesh_->vertex_array());
+    ctx.commands_.set_uniform(program_, "u_model", item.world_transform_);
+    ctx.commands_.draw_indexed(item.mesh_->vertex_array());
 }
-
-void ShadowPass::finish(PassContext& ctx) {}
 
 } // namespace vulchovy::render

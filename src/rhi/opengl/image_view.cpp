@@ -19,25 +19,25 @@ void validate_view(const Image& image, const ImageViewDesc& desc) {
     ImageUsage required;
     const auto info = image_format_info(desc.format);
     switch (desc.kind) {
-    case ImageViewKind::Sampled:
+    case ImageViewUsage::Sampled:
         required = ImageUsage::Sampled;
         if (desc.aspect != (info.is_depth ? ImageAspect::Depth : ImageAspect::Color)) {
             throw std::invalid_argument("Sampled image views require the color or depth aspect");
         }
         break;
-    case ImageViewKind::Storage:
+    case ImageViewUsage::Storage:
         required = ImageUsage::Storage;
         if (info.is_depth || desc.aspect != ImageAspect::Color || desc.format == ImageFormat::RGBA8SRGB) {
             throw std::invalid_argument("Storage image views require a supported linear color format");
         }
         break;
-    case ImageViewKind::ColorAttachment:
+    case ImageViewUsage::ColorAttachment:
         required = ImageUsage::ColorAttachment;
         if (info.is_depth || desc.aspect != ImageAspect::Color) {
             throw std::invalid_argument("Color attachment views require a color aspect");
         }
         break;
-    case ImageViewKind::DepthStencilAttachment:
+    case ImageViewUsage::DepthStencilAttachment:
         required = ImageUsage::DepthStencilAttachment;
         if (!info.is_depth ||
             (desc.aspect != ImageAspect::Depth && !(info.has_stencil && desc.aspect == ImageAspect::DepthStencil))) {
@@ -50,7 +50,7 @@ void validate_view(const Image& image, const ImageViewDesc& desc) {
     
     if (!has_usage(source.usage, required))
         throw std::invalid_argument("Image was not created with the requested view usage");
-    if (desc.kind != ImageViewKind::Sampled && range.mip_level_count != 1) {
+    if (desc.kind != ImageViewUsage::Sampled && range.mip_level_count != 1) {
         throw std::invalid_argument("Storage and attachment views expose exactly one mip level");
     }
 }
@@ -79,7 +79,7 @@ ImageView::ImageView(std::shared_ptr<Image> image, const ImageViewDesc& desc)
     // Levels are numbered relative to the view, rather than the source image.
     glTextureParameteri(id_, GL_TEXTURE_BASE_LEVEL, 0);
     glTextureParameteri(id_, GL_TEXTURE_MAX_LEVEL, static_cast<GLint>(desc_.range.mip_level_count - 1));
-    if (desc_.format == ImageFormat::D24UNormS8UInt && desc_.kind == ImageViewKind::Sampled) {
+    if (desc_.format == ImageFormat::D24UNormS8UInt && desc_.kind == ImageViewUsage::Sampled) {
         glTextureParameteri(id_, GL_DEPTH_STENCIL_TEXTURE_MODE, GL_DEPTH_COMPONENT);
     }
     label_texture(id_, desc_.debug_name);

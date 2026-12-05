@@ -1,6 +1,7 @@
 #pragma once
 
 #include "render/render_data.h"
+#include "render/render_target.h"
 #include "render/resources/material.h"
 #include "render/resources/mesh_data.h"
 #include "render/resources/resources_handle.h"
@@ -9,7 +10,6 @@
 
 namespace vulchovy::rhi{
 class Device;
-class RenderTarget;
 }
 
 namespace vulchovy::render {
@@ -29,7 +29,8 @@ public:
     TextureHandle create_texture(const TextureData& texture);
     void destroy_texture(TextureHandle texture);
 
-    void render(const RenderData& data, rhi::RenderTarget* target = nullptr);
+    // With no attachments, render to the host framebuffer.
+    void render(const RenderData& data, const RenderAttachments* attachments = nullptr);
 
 private:
     struct Impl;

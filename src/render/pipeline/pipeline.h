@@ -5,7 +5,6 @@
 
 namespace vulchovy::rhi {
 class Device;
-class RenderTarget;
 } // namespace vulchovy::rhi
 
 namespace vulchovy::render {
@@ -18,9 +17,10 @@ class Pipeline {
 public:
     explicit Pipeline(rhi::Device& device);
 
-    void render(const RenderData& data, rhi::RenderTarget* target, const std::vector<DrawItem>& items);
+    void render(const RenderData& data, const RenderAttachments* attachments, const std::vector<DrawItem>& items);
 
 private:
+    rhi::Device& device_;
     std::vector<std::unique_ptr<Pass>> passes_;
 };
 

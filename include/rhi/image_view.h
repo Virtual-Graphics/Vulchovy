@@ -5,21 +5,22 @@
 namespace vulchovy::rhi {
 
 enum class ImageViewType { D1, D1Array, D2, D2Array, D3, Cube, CubeArray };
-enum class ImageViewKind { Sampled, Storage, ColorAttachment, DepthStencilAttachment };
-enum class ImageAspect { Color, Depth, Stencil, DepthStencil };
+enum class ImageViewUsage { Sampled, Storage, ColorAttachment, DepthStencilAttachment };
+enum class ImageAspect   { Color, Depth, Stencil, DepthStencil };
 
 struct ImageSubresourceRange {
-    std::uint32_t base_mip_level = 0;
-    std::uint32_t mip_level_count = 1;
-    std::uint32_t base_array_layer = 0;
+    std::uint32_t base_mip_level    = 0;
+    std::uint32_t mip_level_count   = 1;
+    std::uint32_t base_array_layer  = 0;
     std::uint32_t array_layer_count = 1;
 };
 
 struct ImageViewDesc {
     ImageViewType type = ImageViewType::D2;
-    ImageViewKind kind = ImageViewKind::Sampled;
+    ImageViewUsage kind = ImageViewUsage::Sampled;
     ImageFormat format = ImageFormat::RGBA8UNorm;
     ImageAspect aspect = ImageAspect::Color;
+    
     ImageSubresourceRange range;
     std::string debug_name;
 };

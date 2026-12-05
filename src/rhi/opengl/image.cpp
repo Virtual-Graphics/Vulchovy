@@ -108,7 +108,7 @@ void label_texture(GLuint texture, std::string_view name) {
     glObjectLabel(GL_TEXTURE, texture, static_cast<GLsizei>(size), name.data());
 }
 
-Image::Image(const Device& device, const ImageDesc& desc)
+Image::Image(const rhi::Device& device, const ImageDesc& desc)
     : Object([](GLuint id) { glDeleteTextures(1, &id); }), device_(&device), desc_(desc) {
     if (!device.supports_image(desc)) {
         throw std::invalid_argument("Unsupported image description");

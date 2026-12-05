@@ -15,7 +15,7 @@ public:
 
     const ImageViewDesc& desc() const noexcept override { return desc_; }
     const rhi::Image& image() const noexcept override { return *image_; }
-    const Device& device() const noexcept override { return image_->device(); }
+    const rhi::Device& device() const noexcept override { return image_->device(); }
     GLuint native_texture() const noexcept { return id_; }
 
 private:

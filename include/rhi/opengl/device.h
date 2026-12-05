@@ -6,11 +6,39 @@
 
 namespace vulchovy::rhi::gl {
 
+class FrameBuffer;
+
 using ProcAddress = void (*)();
 using ProcLoader = ProcAddress (*)(const char*);
 
 // Keep the host's OpenGL 4.6 Core context current while using or destroying the device and its resources.
 // The current backend supports one active device per process.
-std::unique_ptr<Device> create_device(ProcLoader load_proc);
+class Device final : public rhi::Device {
+public:
+    explicit Device(ProcLoader load_proc);
+    ~Device() override;
+
+    const DeviceLimits& limits() const override;
+
+    std::unique_ptr<rhi::CommandBuffer> create_command_buffer() override;
+    void submit(rhi::CommandBuffer& commands) override;
+
+    bool supports_image(const ImageDesc& desc) const override;
+    std::shared_ptr<rhi::Image> create_image(const ImageDesc& desc) override;
+    std::shared_ptr<rhi::ImageView> create_image_view(std::shared_ptr<rhi::Image> image, const ImageViewDesc& desc) override;
+    std::shared_ptr<rhi::Sampler> create_sampler(const SamplerDesc& desc) override;
+
+    void upload_image(rhi::Image& image, const ImageUpload& upload) override;
+
+    void bind_default_framebuffer(std::uint32_t width, std::uint32_t height) override;
+    void clear_default_framebuffer(const glm::vec4& color) override;
+    void invalidate_pipeline_state() override;
+
+private:
+    DeviceLimits limits_;
+    std::unique_ptr<FrameBuffer> framebuffer_;
+};
+
+std::unique_ptr<rhi::Device> create_device(ProcLoader load_proc);
 
 } // namespace vulchovy::rhi::gl

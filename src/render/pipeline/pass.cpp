@@ -1,8 +1,8 @@
 #include "render/pipeline/pass.h"
 
 #include "rhi/log.h"
-#include "rhi/opengl/command.h"
 #include "rhi/opengl/shader.h"
+#include "render/renderer.h"
 
 namespace vulchovy::render {
 
@@ -17,10 +17,21 @@ void Pass::load_shaders(const char* vertex_source, const char* fragment_source) 
     program_.link();
 }
 
-void Pass::bind_pipeline() {
-    rhi::gl::PipelineState::reset_cache();
-    rhi::gl::Command::apply(pipeline_state_);
-    program_.use();
+void Pass::begin_output(PassContext& ctx, rhi::ColorAttachmentOps color, rhi::DepthAttachmentOps depth) {
+    if (!ctx.attachments_) {
+        ctx.commands_.begin_default_rendering(static_cast<std::uint32_t>(ctx.viewport_.z),
+                                              static_cast<std::uint32_t>(ctx.viewport_.w), color, depth, name());
+        return;
+    }
+    const auto& target = *ctx.attachments_;
+    rhi::RenderingInfo info{ .width = target.width, .height = target.height, .debug_name = name() };
+    if (target.color) info.color = rhi::RenderingAttachment<rhi::ColorAttachmentOps>{ target.color, color };
+    if (target.depth) info.depth = rhi::RenderingAttachment<rhi::DepthAttachmentOps>{ target.depth, depth };
+    ctx.commands_.begin_rendering(std::move(info));
+}
+
+void Pass::bind_pipeline(PassContext& ctx) {
+    ctx.commands_.bind_pipeline(pipeline_state_, program_);
 }
 
 } // namespace vulchovy::render

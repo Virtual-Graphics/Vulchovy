@@ -139,7 +139,7 @@ NativeSamplerDesc validate(const SamplerDesc& desc) {
 
 } // namespace
 
-Sampler::Sampler(const Device& device, const SamplerDesc& desc)
+Sampler::Sampler(const rhi::Device& device, const SamplerDesc& desc)
         : Object([](GLuint id) { glDeleteSamplers(1, &id); }), device_(&device), desc_(desc) {
     const NativeSamplerDesc native = validate(desc_);
     glCreateSamplers(1, &id_);

@@ -25,13 +25,14 @@ public:
     void attach_color(const rhi::ImageView& view, std::uint32_t index = 0);
     void attach_depth(const rhi::ImageView& view);
     void attach_depth_stencil(const rhi::ImageView& view);
+    void set_rendering_attachments(const rhi::ImageView* color, const rhi::ImageView* depth);
 
     void clear_color(const glm::vec4& color, std::uint32_t index = 0) const;
     void clear_depth(float depth = 1.0f) const;
     void clear_stencil(std::int32_t stencil = 0) const;
 
 private:
-    static void require_attachment(const rhi::ImageView& view, ImageViewKind kind, ImageAspect aspect);
+    static void require_attachment(const rhi::ImageView& view, ImageViewUsage kind, ImageAspect aspect);
 };
 
 } // namespace vulchovy::rhi::gl
