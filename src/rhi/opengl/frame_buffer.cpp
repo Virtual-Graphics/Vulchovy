@@ -2,6 +2,8 @@
 
 #include "rhi/opengl/image_view.h"
 
+#include <algorithm>
+#include <array>
 #include <glm/gtc/type_ptr.hpp>
 #include <stdexcept>
 
@@ -46,15 +48,34 @@ void FrameBuffer::attach_depth_stencil(const rhi::ImageView& view) {
     glNamedFramebufferTexture(id_, GL_DEPTH_STENCIL_ATTACHMENT, require_opengl_image_view(view).native_texture(), 0);
 }
 
-void FrameBuffer::set_rendering_attachments(const rhi::ImageView* color, const rhi::ImageView* depth) {
-    if (color) {
-        attach_color(*color);
-    } else {
-        glNamedFramebufferTexture(id_, GL_COLOR_ATTACHMENT0, 0, 0);
+void FrameBuffer::set_rendering_attachments(std::span<const rhi::ImageView* const> colors, const rhi::ImageView* depth) {
+    if (colors.size() > kMaxColorAttachments) {
+        throw std::invalid_argument("Color attachment count exceeds kMaxColorAttachments");
     }
-    const GLenum color_buffer = color ? GL_COLOR_ATTACHMENT0 : GL_NONE;
-    glNamedFramebufferDrawBuffer(id_, color_buffer);
-    glNamedFramebufferReadBuffer(id_, color_buffer);
+
+    std::array<GLenum, kMaxColorAttachments> draw_buffers{};
+    std::uint32_t active_draw_buffers = 0;
+    const auto slots_to_update = std::max<std::uint32_t>(attached_color_slots_, static_cast<std::uint32_t>(colors.size()));
+    for (std::uint32_t i = 0; i < slots_to_update; ++i) {
+        const rhi::ImageView* view = i < colors.size() ? colors[i] : nullptr;
+        if (view) {
+            attach_color(*view, i);
+            draw_buffers[i] = GL_COLOR_ATTACHMENT0 + i;
+            active_draw_buffers = i + 1;
+        } else {
+            glNamedFramebufferTexture(id_, GL_COLOR_ATTACHMENT0 + i, 0, 0);
+            draw_buffers[i] = GL_NONE;
+        }
+    }
+    attached_color_slots_ = active_draw_buffers;
+
+    if (active_draw_buffers == 0) {
+        glNamedFramebufferDrawBuffer(id_, GL_NONE);
+        glNamedFramebufferReadBuffer(id_, GL_NONE);
+    } else {
+        glNamedFramebufferDrawBuffers(id_, static_cast<GLsizei>(active_draw_buffers), draw_buffers.data());
+        glNamedFramebufferReadBuffer(id_, draw_buffers[0]);
+    }
 
     // Clear the stencil binding as well when replacing a packed attachment.
     glNamedFramebufferTexture(id_, GL_DEPTH_STENCIL_ATTACHMENT, 0, 0);
