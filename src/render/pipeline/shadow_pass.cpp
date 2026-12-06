@@ -7,7 +7,6 @@
 #include "render/shaders/embedded_shaders.h"
 
 #include <glm/gtc/matrix_transform.hpp>
-#include <span>
 
 namespace vulchovy::render {
 namespace {
@@ -47,8 +46,6 @@ ShadowPass::ShadowPass(rhi::Device& device) : device_(device) {
                                                .address_v = rhi::AddressMode::ClampToEdge,
                                                .address_w = rhi::AddressMode::ClampToEdge,
                                                .compare   = rhi::CompareOp::LessEqual });
-    scene_buf_    = device.create_buffer({ sizeof(ShadowSceneUBO),   rhi::BufferUsage::Uniform });
-    per_draw_buf_ = device.create_buffer({ sizeof(ShadowPerDrawUBO), rhi::BufferUsage::Uniform });
 }
 
 ShadowPass::~ShadowPass() = default;
@@ -80,9 +77,6 @@ void ShadowPass::prepare(PassContext& ctx) {
     ctx.light_view_proj_ = light_view_projection(light);
     ctx.shadow_map_.emplace(target_->sampled_depth_view(), shadow_sampler_);
 
-    const ShadowSceneUBO scene{ ctx.light_view_proj_ };
-    device_.upload_buffer(*scene_buf_, std::as_bytes(std::span{ &scene, 1 }));
-
     const auto& output = target_->attachments();
     ctx.commands_.begin_rendering({ .width  = output.width,
                                     .height = output.height,
@@ -90,13 +84,11 @@ void ShadowPass::prepare(PassContext& ctx) {
                                         output.depth, { .load = rhi::LoadOp::Clear, .clear = 1.0f } },
                                     .debug_name = name() });
     bind_pipeline(ctx);
-    ctx.commands_.bind_uniform_buffer(kSceneBinding, *scene_buf_);
+    ctx.render_.push_uniform(kSceneBinding, ShadowSceneUBO{ ctx.light_view_proj_ });
 }
 
 void ShadowPass::draw(PassContext& ctx, const MeshDraw& m) {
-    const ShadowPerDrawUBO per_draw{ m.world_transform };
-    ctx.commands_.update_buffer(*per_draw_buf_, std::as_bytes(std::span{ &per_draw, 1 }));
-    ctx.commands_.bind_uniform_buffer(kPerDrawBinding, *per_draw_buf_);
+    ctx.render_.push_uniform(kPerDrawBinding, ShadowPerDrawUBO{ m.world_transform });
     draw_mesh(ctx.commands_, *m.mesh);
 }
 

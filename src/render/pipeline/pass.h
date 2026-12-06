@@ -3,6 +3,7 @@
 #include "rhi/command_buffer.h"
 #include "rhi/device.h"
 #include "rhi/pipeline.h"
+#include "render/render_context.h"
 #include "render/render_data.h"
 #include "render/resources/texture.h"
 
@@ -41,7 +42,8 @@ struct SpriteDraw {
 // Pipeline fills meshes/sprites before calling execute(); passes read them.
 struct PassContext {
     const RenderData&         data_;
-    rhi::CommandBuffer&       commands_;
+    RenderContext&            render_;
+    rhi::CommandBuffer&       commands_;  // 当前录制帧的 render_.commands()
     const RenderAttachments*  attachments_ = nullptr;
     std::uint32_t             output_width_  = 0;
     std::uint32_t             output_height_ = 0;

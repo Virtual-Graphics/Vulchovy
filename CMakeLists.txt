@@ -43,6 +43,8 @@ add_library(vulchovy STATIC
     src/rhi/opengl/pipeline_state.cpp
     src/rhi/opengl/sampler.cpp
     src/render/camera.cpp
+    src/render/frame/frame_manager.cpp
+    src/render/frame/uniform_arena.cpp
     src/render/render_target.cpp
     src/render/renderer.cpp
     src/render/resources/mesh_gpu.cpp

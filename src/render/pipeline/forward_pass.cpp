@@ -8,7 +8,6 @@
 #include "render/shaders/embedded_shaders.h"
 
 #include <glm/gtc/matrix_inverse.hpp>
-#include <span>
 
 namespace vulchovy::render {
 namespace {
@@ -43,14 +42,10 @@ constexpr std::uint32_t kShadowMapSlot  = 0;
 
 } // namespace
 
-ForwardPass::ForwardPass(rhi::Device& device) : device_(device) {
+ForwardPass::ForwardPass(rhi::Device& device) {
     pipeline_desc_.vertex_layout = mesh_vertex_layout();
     pipeline_desc_.depth = { .test = true, .write = true };
     load_shaders(device, shaders::blinn_phong_vert, shaders::blinn_phong_frag);
-
-    camera_buf_   = device.create_buffer({ sizeof(CameraUBO),  rhi::BufferUsage::Uniform });
-    scene_buf_    = device.create_buffer({ sizeof(SceneUBO),   rhi::BufferUsage::Uniform });
-    per_draw_buf_ = device.create_buffer({ sizeof(PerDrawUBO), rhi::BufferUsage::Uniform });
 }
 
 void ForwardPass::prepare(PassContext& ctx) {
@@ -58,22 +53,18 @@ void ForwardPass::prepare(PassContext& ctx) {
                       { .load = rhi::LoadOp::Clear, .clear = 1.0f });
     bind_pipeline(ctx);
 
-    const CameraUBO camera{
+    ctx.render_.push_uniform(kCameraBinding, CameraUBO{
         ctx.data_.camera_.projection_ * ctx.data_.camera_.view_,
         glm::vec4(ctx.data_.camera_.position_, 1.0f)
-    };
-    device_.upload_buffer(*camera_buf_, std::as_bytes(std::span{ &camera, 1 }));
-    ctx.commands_.bind_uniform_buffer(kCameraBinding, *camera_buf_);
-
-    upload_scene(ctx);
-    ctx.commands_.bind_uniform_buffer(kSceneBinding, *scene_buf_);
+    });
+    push_scene(ctx);
 
     if (ctx.shadow_map_) {
         ctx.commands_.bind_sampled_image(kShadowMapSlot, ctx.shadow_map_->view(), ctx.shadow_map_->sampler());
     }
 }
 
-void ForwardPass::upload_scene(PassContext& ctx) {
+void ForwardPass::push_scene(PassContext& ctx) {
     SceneUBO scene{};
     scene.ambient_color   = glm::vec4(ctx.data_.environment_.ambient_color_, 0.0f);
     scene.light_view_proj = ctx.light_view_proj_;
@@ -90,18 +81,16 @@ void ForwardPass::upload_scene(PassContext& ctx) {
         scene.light_color     = glm::vec4(0.0f);
     }
 
-    device_.upload_buffer(*scene_buf_, std::as_bytes(std::span{ &scene, 1 }));
+    ctx.render_.push_uniform(kSceneBinding, scene);
 }
 
 void ForwardPass::draw(PassContext& ctx, const MeshDraw& m) {
-    const PerDrawUBO per_draw{
+    ctx.render_.push_uniform(kPerDrawBinding, PerDrawUBO{
         m.world_transform,
         glm::mat4(glm::transpose(glm::inverse(glm::mat3(m.world_transform)))),
         glm::vec4(m.material->diffuse_, 0.0f),
         glm::vec4(m.material->specular_, m.material->shininess_),
-    };
-    ctx.commands_.update_buffer(*per_draw_buf_, std::as_bytes(std::span{ &per_draw, 1 }));
-    ctx.commands_.bind_uniform_buffer(kPerDrawBinding, *per_draw_buf_);
+    });
     draw_mesh(ctx.commands_, *m.mesh);
 }
 

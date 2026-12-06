@@ -32,8 +32,6 @@ private:
     rhi::Device& device_;
     std::optional<RenderTarget>    target_;
     std::shared_ptr<rhi::Sampler>  shadow_sampler_;
-    std::shared_ptr<rhi::Buffer>   scene_buf_;     // binding 0: ShadowSceneBlock
-    std::shared_ptr<rhi::Buffer>   per_draw_buf_;  // binding 1: PerDrawBlock
 };
 
 } // namespace vulchovy::render

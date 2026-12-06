@@ -40,7 +40,9 @@ void run(GLFWwindow* window, bool smoke_test) {
     if (smoke_test) {
         using namespace vulchovy::rhi;
         const vulchovy::render::RenderTarget target(*device, { .width = 64, .height = 64, .depth_format = std::nullopt });
+        renderer.begin_frame();
         renderer.render(data, target.attachments());
+        renderer.end_frame();
         const GLuint texture = gl::require_opengl_image_view(*target.attachments().color).native_texture();
         std::array<unsigned char, 4> center{};
         std::array<unsigned char, 4> background{};
@@ -57,7 +59,9 @@ void run(GLFWwindow* window, bool smoke_test) {
         int width = 0, height = 0;
         glfwGetFramebufferSize(window, &width, &height);
         if (width <= 0 || height <= 0) continue;
+        renderer.begin_frame();
         renderer.render(data, static_cast<std::uint32_t>(width), static_cast<std::uint32_t>(height));
+        renderer.end_frame();
         glfwSwapBuffers(window);
     }
 }

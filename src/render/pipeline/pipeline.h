@@ -17,11 +17,13 @@ class Pipeline {
 public:
     Pipeline(rhi::Device& device, ResourceManager& resources);
 
-    void render(const RenderData& data, const RenderAttachments* attachments,
+    // 把 data 中的 handle 解析为 GPU 资源；无效 handle 抛 std::invalid_argument，不触碰命令缓冲。
+    void prepare(const RenderData& data);
+    // 把最近一次 prepare() 的结果录制到 ctx 的当前帧。
+    void record(RenderContext& ctx, const RenderData& data, const RenderAttachments* attachments,
                 std::uint32_t width, std::uint32_t height);
 
 private:
-    rhi::Device&      device_;
     ResourceManager&  resources_;
     std::vector<std::unique_ptr<Pass>> passes_;
 

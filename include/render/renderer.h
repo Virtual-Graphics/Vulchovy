@@ -30,7 +30,11 @@ public:
     TextureHandle create_texture(const TextureData& texture);
     void destroy_texture(TextureHandle texture);
 
-    // Host framebuffer dimensions in pixels. A zero dimension skips rendering.
+    // end_frame() 返回不代表 GPU 已完成。render() 录制失败后该帧只能 abort_frame()。
+    void begin_frame();
+    void end_frame();
+    void abort_frame();
+
     void render(const RenderData& data, std::uint32_t width, std::uint32_t height);
     void render(const RenderData& data, const RenderAttachments& attachments);
 

@@ -20,9 +20,6 @@ protected:
     void draw(PassContext& ctx, const SpriteDraw& sprite) override;
 
 private:
-    rhi::Device& device_;
-    std::shared_ptr<rhi::Buffer> camera_buf_;    // binding 0: CameraBlock
-    std::shared_ptr<rhi::Buffer> per_draw_buf_;  // binding 1: PerDrawBlock
     std::shared_ptr<rhi::Buffer> quad_vertices_;
     std::shared_ptr<rhi::Buffer> quad_indices_;
     std::unique_ptr<Texture>     white_texture_;

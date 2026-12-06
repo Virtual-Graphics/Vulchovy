@@ -2,9 +2,12 @@
 
 #include "rhi/device.h"
 #include "rhi/log.h"
-#include "rhi/opengl/debug.h"
+#include "render/frame/frame_manager.h"
 #include "render/pipeline/pipeline.h"
+#include "render/render_context.h"
 #include "render/resources/resource_manager.h"
+
+#include <stdexcept>
 
 namespace vulchovy::render {
 
@@ -19,16 +22,23 @@ struct Renderer::Impl final {
     void           destroy_material(MaterialHandle material);
     TextureHandle  create_texture(const TextureData& texture);
     void           destroy_texture(TextureHandle texture);
+    void           begin_frame();
+    void           end_frame();
+    void           abort_frame();
     void           render(const RenderData& data, const RenderAttachments* attachments,
                           std::uint32_t width, std::uint32_t height);
 
 private:
+    rhi::Device&    device_;
     ResourceManager resources_;
     Pipeline        pipeline_;
+    // 声明在最后，因此最先析构：先等待 in-flight 帧完成，再释放 Pipeline 和资源。
+    FrameManager    frames_;
+    bool            frame_failed_ = false;
 };
 
 Renderer::Impl::Impl(rhi::Device& device)
-    : resources_(device), pipeline_(device, resources_)
+    : device_(device), resources_(device), pipeline_(device, resources_), frames_(device)
 {
     rhi::log::debug("Renderer: initialized");
 }
@@ -43,10 +53,39 @@ void           Renderer::Impl::destroy_material(MaterialHandle material)        
 TextureHandle  Renderer::Impl::create_texture(const TextureData& texture)               { return resources_.create_texture(texture); }
 void           Renderer::Impl::destroy_texture(TextureHandle texture)                   { resources_.destroy_texture(texture); }
 
+void Renderer::Impl::begin_frame() {
+    frames_.begin_frame();
+    frame_failed_ = false;
+}
+
+void Renderer::Impl::end_frame() {
+    if (frames_.in_frame() && frame_failed_) {
+        throw std::logic_error("The current frame failed to record; call abort_frame()");
+    }
+    frames_.end_frame();
+}
+
+void Renderer::Impl::abort_frame() {
+    frames_.abort_frame();
+    frame_failed_ = false;
+}
+
 void Renderer::Impl::render(const RenderData& data, const RenderAttachments* attachments,
                             std::uint32_t width, std::uint32_t height)
 {
-    pipeline_.render(data, attachments, width, height);
+    if (!frames_.in_frame()) throw std::logic_error("render() requires an active frame");
+    if (frame_failed_) throw std::logic_error("The current frame failed to record; call abort_frame()");
+    if (!attachments && (width == 0 || height == 0)) return;
+
+    // 解析失败发生在录制之前，当前帧不受影响。
+    pipeline_.prepare(data);
+    RenderContext ctx(device_, frames_.current_frame());
+    try {
+        pipeline_.record(ctx, data, attachments, width, height);
+    } catch (...) {
+        frame_failed_ = true;
+        throw;
+    }
 }
 
 // --- Public API ---------------------------------------------------------
@@ -62,8 +101,11 @@ void           Renderer::destroy_material(MaterialHandle h)                     
 TextureHandle  Renderer::create_texture(const TextureData& texture)               { return impl_->create_texture(texture); }
 void           Renderer::destroy_texture(TextureHandle h)                         { impl_->destroy_texture(h); }
 
+void Renderer::begin_frame() { impl_->begin_frame(); }
+void Renderer::end_frame()   { impl_->end_frame(); }
+void Renderer::abort_frame() { impl_->abort_frame(); }
+
 void Renderer::render(const RenderData& data, std::uint32_t width, std::uint32_t height) {
-    if (width == 0 || height == 0) return;
     impl_->render(data, nullptr, width, height);
 }
 

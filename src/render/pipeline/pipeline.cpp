@@ -15,16 +15,14 @@
 namespace vulchovy::render {
 
 Pipeline::Pipeline(rhi::Device& device, ResourceManager& resources)
-    : device_(device), resources_(resources)
+    : resources_(resources)
 {
     passes_.push_back(std::make_unique<ShadowPass>(device));
     passes_.push_back(std::make_unique<ForwardPass>(device));
     passes_.push_back(std::make_unique<SpritePass>(device));
 }
 
-void Pipeline::render(const RenderData& data, const RenderAttachments* attachments,
-                      std::uint32_t width, std::uint32_t height)
-{
+void Pipeline::prepare(const RenderData& data) {
     // --- Resolve handles to GPU resource pointers ---
     meshes_.clear();
     for (const auto& m : data.meshes_) {
@@ -62,26 +60,25 @@ void Pipeline::render(const RenderData& data, const RenderAttachments* attachmen
         [](const SpriteDraw& a, const SpriteDraw& b) {
             return a.sorting_order < b.sorting_order;
         });
+}
 
-    // --- Record and submit ---
-    auto commands = device_.create_command_buffer();
+void Pipeline::record(RenderContext& render, const RenderData& data, const RenderAttachments* attachments,
+                      std::uint32_t width, std::uint32_t height)
+{
     PassContext ctx{
         .data_         = data,
-        .commands_     = *commands,
+        .render_       = render,
+        .commands_     = render.commands(),
         .attachments_  = attachments,
         .output_width_ = width,
         .output_height_= height,
         .meshes        = meshes_,
         .sprites       = sprites_,
     };
-
-    commands->begin();
     for (const auto& pass : passes_) {
         if (!pass->enabled(data)) continue;
         pass->execute(ctx);
     }
-    commands->end();
-    device_.submit(*commands);
 }
 
 } // namespace vulchovy::render
