@@ -9,9 +9,14 @@ namespace vulchovy::rhi {
 class Device;
 
 enum class BufferUsage : std::uint32_t {
-    Vertex  = 1u << 0,
-    Index   = 1u << 1,
-    Uniform = 1u << 2,
+    None        = 0,
+    Vertex      = 1u << 0,
+    Index       = 1u << 1,
+    Uniform     = 1u << 2,
+    Storage     = 1u << 3,
+    Indirect    = 1u << 4,
+    TransferSrc = 1u << 5,
+    TransferDst = 1u << 6,
 };
 
 constexpr BufferUsage operator|(BufferUsage lhs, BufferUsage rhs) noexcept {
@@ -35,6 +40,8 @@ struct BufferDesc {
     std::size_t size_bytes = 0;
     BufferUsage usage = BufferUsage::Vertex;
     BufferMemory memory = BufferMemory::DeviceLocal;
+
+    bool operator==(const BufferDesc&) const = default;
 };
 
 // The device must outlive the buffer.

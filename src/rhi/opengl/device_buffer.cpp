@@ -8,7 +8,8 @@ namespace vulchovy::rhi::gl {
 
 DeviceBuffer::DeviceBuffer(const rhi::Device& device, const BufferDesc& desc) : device_(device), desc_(desc) {
     constexpr auto supported_usage = static_cast<std::uint32_t>(
-        BufferUsage::Vertex | BufferUsage::Index | BufferUsage::Uniform);
+        BufferUsage::Vertex | BufferUsage::Index | BufferUsage::Uniform |
+        BufferUsage::Storage | BufferUsage::Indirect | BufferUsage::TransferSrc | BufferUsage::TransferDst);
     const auto usage = static_cast<std::uint32_t>(desc.usage);
     if (usage == 0 || (usage & ~supported_usage) != 0 || desc.size_bytes == 0 ||
         desc.size_bytes > static_cast<std::size_t>(std::numeric_limits<GLsizeiptr>::max())) {

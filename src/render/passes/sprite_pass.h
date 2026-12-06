@@ -1,23 +1,23 @@
 #pragma once
 
-#include "render/pipeline/pass.h"
+#include "render/passes/pass.h"
 
 #include <memory>
 
-namespace vulchovy::rhi { class Device; }
+namespace vulchovy::rhi {
+class Device;
+} // namespace vulchovy::rhi
 
 namespace vulchovy::render {
 
-class SpritePass final : public SpritePassBase {
+class SpritePass final : public Pass {
 public:
     explicit SpritePass(rhi::Device& device);
+    ~SpritePass() override = default;
 
     const char* name() const override { return "SpritePass"; }
-    bool enabled(const RenderData& data) const override { return !data.sprites_.empty(); }
-
-protected:
-    void prepare(PassContext& ctx) override;
-    void draw(PassContext& ctx, const SpriteDraw& sprite) override;
+    void add_to_graph(fg::FrameGraph& graph, fg::Blackboard& blackboard,
+                      const std::shared_ptr<const ResolvedScene>& scene) override;
 
 private:
     std::shared_ptr<rhi::Buffer> quad_vertices_;

@@ -24,6 +24,14 @@ enum class ImageFormat {
     D32Float,
 };
 
+constexpr bool is_depth_format(ImageFormat format) noexcept {
+    return format == ImageFormat::D24UNormS8UInt || format == ImageFormat::D32Float;
+}
+
+constexpr bool has_stencil_format(ImageFormat format) noexcept {
+    return format == ImageFormat::D24UNormS8UInt;
+}
+
 enum class ImageDimension { D1, D2, D3 };
 
 enum class ImageUsage : std::uint32_t {
@@ -50,6 +58,8 @@ struct Extent3D {
     std::uint32_t width = 1;
     std::uint32_t height = 1;
     std::uint32_t depth = 1;
+
+    bool operator==(const Extent3D&) const = default;
 };
 
 struct ImageDesc {
@@ -62,6 +72,8 @@ struct ImageDesc {
     ImageUsage usage = ImageUsage::Sampled;
     bool cube_compatible = false;
     std::string debug_name;
+
+    bool operator==(const ImageDesc&) const = default;
 };
 
 struct ImageUpload {

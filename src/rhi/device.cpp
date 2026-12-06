@@ -12,11 +12,10 @@ std::shared_ptr<ImageView> Device::create_default_image_view(std::shared_ptr<Ima
 
     const auto format = image->desc().format;
     ImageAspect aspect = ImageAspect::Color;
-    if (format == ImageFormat::D24UNormS8UInt || format == ImageFormat::D32Float) {
-        aspect = ImageAspect::Depth;
-        if (format == ImageFormat::D24UNormS8UInt && kind == ImageViewUsage::DepthStencilAttachment) {
-            aspect = ImageAspect::DepthStencil;
-        }
+    if (is_depth_format(format)) {
+        aspect = (has_stencil_format(format) && kind == ImageViewUsage::DepthStencilAttachment)
+                     ? ImageAspect::DepthStencil
+                     : ImageAspect::Depth;
     }
     return create_image_view(std::move(image), { .kind = kind, .format = format, .aspect = aspect });
 }
