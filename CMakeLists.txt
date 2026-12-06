@@ -34,6 +34,7 @@ add_library(vulchovy STATIC
     src/rhi/log.cpp
     src/rhi/opengl/command_buffer.cpp
     src/rhi/opengl/device_buffer.cpp
+    src/rhi/opengl/fence.cpp
     src/rhi/opengl/frame_buffer.cpp
     src/rhi/opengl/image.cpp
     src/rhi/opengl/image_view.cpp

@@ -239,6 +239,9 @@ void CommandBuffer::bind_uniform_buffer(std::uint32_t binding, rhi::Buffer& buff
     auto& native = require_device_buffer(device_, buffer, BufferUsage::Uniform);
     const auto total = native.desc().size_bytes;
     if (offset_bytes >= total) throw std::invalid_argument("Uniform buffer offset exceeds the allocation");
+    if (offset_bytes % device_.limits().uniform_buffer_offset_alignment != 0) {
+        throw std::invalid_argument("Uniform buffer offset is misaligned");
+    }
     const auto range = size_bytes == 0 ? total - offset_bytes : size_bytes;
     if (range == 0 || offset_bytes + range > total) {
         throw std::invalid_argument("Uniform buffer range exceeds the allocation");
