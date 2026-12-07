@@ -20,6 +20,13 @@ public:
                                                       .address_v = rhi::AddressMode::ClampToEdge,
                                                       .address_w = rhi::AddressMode::ClampToEdge,
                                                   });
+    static std::unique_ptr<Texture> create_rgba32f_2d(rhi::Device& device, std::uint32_t width, std::uint32_t height,
+                                                    std::span<const std::byte> bytes,
+                                                    const rhi::SamplerDesc& sampler = {
+                                                        .address_u = rhi::AddressMode::ClampToEdge,
+                                                        .address_v = rhi::AddressMode::ClampToEdge,
+                                                        .address_w = rhi::AddressMode::ClampToEdge,
+                                                    });
 
     Texture(std::shared_ptr<rhi::ImageView> view, std::shared_ptr<rhi::Sampler> sampler)
             : view_(std::move(view)),

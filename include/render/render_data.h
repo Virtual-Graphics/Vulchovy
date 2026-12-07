@@ -29,8 +29,10 @@ struct DirectionalLight {
 };
 
 struct Environment {
-    glm::vec3 ambient_color_{ 0.1f };
-    glm::vec4 clear_color_{ 0.1f, 0.1f, 0.1f, 1.0f };
+    glm::vec3     ambient_color_{ 0.1f };
+    glm::vec4     clear_color_{ 0.1f, 0.1f, 0.1f, 1.0f };
+    TextureHandle skybox_;
+    bool          skybox_enabled_ = false;
 };
 
 // A single mesh draw: transform + GPU resource handles.

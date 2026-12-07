@@ -98,10 +98,18 @@ const Material* ResourceManager::find_material(MaterialHandle handle) const {
 }
 
 TextureHandle ResourceManager::create_texture(const TextureData& texture) {
-    if (texture.format_ != TextureFormat::RGBA8) {
+    std::unique_ptr<Texture> gpu_texture;
+    switch (texture.format_) {
+    case TextureFormat::RGBA8:
+        gpu_texture = Texture::create_rgba8_2d(device_, texture.width_, texture.height_, texture.pixels_);
+        break;
+    case TextureFormat::RGBA32Float:
+        gpu_texture = Texture::create_rgba32f_2d(device_, texture.width_, texture.height_,
+                                                 std::as_bytes(std::span{ texture.pixels_ }));
+        break;
+    default:
         throw std::invalid_argument("Unsupported texture format");
     }
-    auto gpu_texture = Texture::create_rgba8_2d(device_, texture.width_, texture.height_, texture.pixels_);
     TextureHandle handle{ next_resource_id() };
     textures_.emplace(handle.value_, std::move(gpu_texture));
     rhi::log::debug("Created texture {} ({}x{})", handle.value_, texture.width_, texture.height_);

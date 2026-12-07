@@ -41,6 +41,7 @@ struct SpriteDraw {
 // Per-invocation resolved scene snapshot shared by all passes in one add_scene_passes() call.
 struct ResolvedScene {
     RenderData              data;
+    const Texture*          skybox = nullptr;
     std::vector<MeshDraw>   meshes;
     std::vector<SpriteDraw> sprites;
 };

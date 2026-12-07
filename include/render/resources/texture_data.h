@@ -6,6 +6,7 @@ namespace vulchovy::render {
 
 enum class TextureFormat : std::uint32_t {
     RGBA8 = 1,
+    RGBA32Float = 2,
 };
 
 struct TextureData {

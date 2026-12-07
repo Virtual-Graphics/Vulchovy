@@ -15,5 +15,7 @@ inline constexpr char pick_sprite_vert[] = R"vulcal_glsl(@PICK_SPRITE_VERT@)vulc
 inline constexpr char pick_sprite_frag[] = R"vulcal_glsl(@PICK_SPRITE_FRAG@)vulcal_glsl";
 inline constexpr char debug_line_vert[] = R"vulcal_glsl(@DEBUG_LINE_VERT@)vulcal_glsl";
 inline constexpr char debug_line_frag[] = R"vulcal_glsl(@DEBUG_LINE_FRAG@)vulcal_glsl";
+inline constexpr char skybox_vert[] = R"vulcal_glsl(@SKYBOX_VERT@)vulcal_glsl";
+inline constexpr char skybox_frag[] = R"vulcal_glsl(@SKYBOX_FRAG@)vulcal_glsl";
 
 } // namespace vulchovy::render::shaders

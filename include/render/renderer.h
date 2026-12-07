@@ -7,6 +7,7 @@
 #include "render/passes/forward_pass.h"
 #include "render/passes/pick_pass.h"
 #include "render/passes/shadow_pass.h"
+#include "render/passes/skybox_pass.h"
 #include "render/passes/sprite_pass.h"
 #include "render/render_blackboard.h"
 #include "render/render_data.h"
@@ -84,6 +85,7 @@ private:
     ResourceManager   resources_;
     ShadowPass        shadow_pass_;
     ForwardPass       forward_pass_;
+    SkyboxPass        skybox_pass_;
     SpritePass        sprite_pass_;
     DebugPass         debug_pass_;
     PickPass          pick_pass_;

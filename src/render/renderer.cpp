@@ -16,6 +16,14 @@ std::shared_ptr<const ResolvedScene> resolve_scene(const ResourceManager& resour
     auto resolved  = std::make_shared<ResolvedScene>();
     resolved->data = data;
 
+    if (data.environment_.skybox_.value_ != 0) {
+        resolved->skybox = resources.find_texture(data.environment_.skybox_);
+        if (!resolved->skybox) {
+            rhi::log::error("Environment references an invalid skybox texture: {}", data.environment_.skybox_.value_);
+            throw std::invalid_argument("Environment references an invalid skybox texture");
+        }
+    }
+
     resolved->meshes.reserve(data.meshes_.size());
     for (const auto& m : data.meshes_) {
         const auto* mesh = resources.find_mesh(m.mesh_);
@@ -64,6 +72,7 @@ Renderer::Renderer(rhi::Device& device)
       resources_(device),
       shadow_pass_(device),
       forward_pass_(device),
+      skybox_pass_(device),
       sprite_pass_(device),
       debug_pass_(device),
       pick_pass_(device),
@@ -107,6 +116,7 @@ void Renderer::add_scene_passes(fg::FrameGraph& graph, fg::Blackboard& blackboar
     auto resolved = resolve_scene(resources_, data);
     shadow_pass_.add_to_graph(graph, blackboard, resolved);
     forward_pass_.add_to_graph(graph, blackboard, resolved);
+    skybox_pass_.add_to_graph(graph, blackboard, resolved);
     sprite_pass_.add_to_graph(graph, blackboard, resolved);
 }
 
