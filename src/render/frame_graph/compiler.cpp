@@ -50,7 +50,7 @@ void Compiler::compile() {
         for (const std::uint32_t id : graph_.compiled_passes_) {
             barriers += graph_.passes_[id].pre_image_barriers.size() + graph_.passes_[id].pre_buffer_barriers.size();
         }
-        rhi::log::trace("FrameGraph: compiled {}/{} live passes, {} images, {} buffers, {} barriers",
+        rhi::log::trace("[Frame Graph][Compiler]\tCompiled {}/{} live passes | {} images | {} buffers | {} barriers",
                         graph_.compiled_passes_.size(), graph_.passes_.size(),
                         graph_.images_.size(), graph_.buffers_.size(), barriers);
     }
@@ -107,7 +107,7 @@ std::vector<std::uint32_t> Compiler::topological_sort() const {
         }
     }
     if (order.size() != n) {
-        rhi::log::error("FrameGraph: cycle detected in pass dependencies ({} passes)", n);
+        rhi::log::error("[Frame Graph][Compiler]\tCycle detected in pass dependencies ({} passes)", n);
         throw std::logic_error("Cycle detected in FrameGraph pass dependencies");
     }
     return order;
@@ -150,7 +150,7 @@ void Compiler::cull_dead_passes(const std::vector<std::uint32_t>& topo_order) {
             graph_.passes_[id].exec_order = static_cast<std::uint32_t>(graph_.compiled_passes_.size());
             graph_.compiled_passes_.push_back(id);
         } else {
-            rhi::log::trace("FrameGraph: culled dead pass '{}'", graph_.passes_[id].name);
+            rhi::log::trace("[Frame Graph][Compiler]\tCulled dead pass '{}'", graph_.passes_[id].name);
         }
     }
 }

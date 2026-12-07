@@ -16,7 +16,7 @@ std::shared_ptr<rhi::Image> Resources::image_ptr(ImageHandle handle) const {
     const bool ok    = std::any_of(pass.image_accesses.begin(), pass.image_accesses.end(),
                                    [&](const auto& a) { return a.handle == handle; });
     if (!ok) {
-        rhi::log::error("FrameGraph: pass '{}' accessed undeclared image '{}'", pass.name, v.name);
+        rhi::log::error("[Frame Graph][Resources]\tPass '{}' accessed undeclared image '{}'", pass.name, v.name);
         throw std::logic_error("Pass '" + pass.name + "' accessed undeclared image '" + v.name + "'");
     }
     if (!v.physical) throw std::logic_error("Image '" + v.name + "' has no backing rhi::Image");
@@ -52,7 +52,7 @@ std::shared_ptr<rhi::Buffer> Resources::buffer_ptr(BufferHandle handle) const {
     const bool ok    = std::any_of(pass.buffer_accesses.begin(), pass.buffer_accesses.end(),
                                    [&](const auto& a) { return a.handle == handle; });
     if (!ok) {
-        rhi::log::error("FrameGraph: pass '{}' accessed undeclared buffer '{}'", pass.name, v.name);
+        rhi::log::error("[Frame Graph][Resources]\tPass '{}' accessed undeclared buffer '{}'", pass.name, v.name);
         throw std::logic_error("Pass '" + pass.name + "' accessed undeclared buffer '" + v.name + "'");
     }
     if (!v.physical) throw std::logic_error("Buffer '" + v.name + "' has no backing rhi::Buffer");

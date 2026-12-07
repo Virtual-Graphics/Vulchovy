@@ -87,7 +87,7 @@ ImageHandle Builder::declare_image_access(ImageHandle image, rhi::ResourceUsage 
         if (existing.handle != image || !ranges_overlap(existing.range, range)) continue;
         const auto merged = rhi::merge_compatible_read_usage(existing.usage, usage);
         if (!merged) {
-            rhi::log::error("FrameGraph: conflicting image subresource accesses in pass '{}'", pass.name);
+            rhi::log::error("[Frame Graph][Builder]\tConflicting image subresource accesses in pass '{}'", pass.name);
             throw std::logic_error("Conflicting accesses to the same image subresource within pass '" + pass.name + "'");
         }
         if (existing.range == range) {
@@ -109,7 +109,7 @@ BufferHandle Builder::declare_buffer_access(BufferHandle buffer, rhi::ResourceUs
         if (existing.handle != buffer) continue;
         const auto merged = rhi::merge_compatible_read_usage(existing.usage, usage);
         if (!merged) {
-            rhi::log::error("FrameGraph: conflicting buffer accesses in pass '{}'", pass.name);
+            rhi::log::error("[Frame Graph][Builder]\tConflicting buffer accesses in pass '{}'", pass.name);
             throw std::logic_error("Conflicting accesses to the same buffer within pass '" + pass.name + "'");
         }
         existing.usage = *merged;
