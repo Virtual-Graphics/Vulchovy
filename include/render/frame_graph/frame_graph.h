@@ -33,31 +33,22 @@ struct PassCallback {
     virtual void invoke(const Resources& resources, RenderContext& ctx) = 0;
 };
 
-struct VirtualImage {
-    std::string                 name;
-    ImageDesc                   desc;
-    ResourceOrigin              origin         = ResourceOrigin::Transient;
-    rhi::ImageUsage             inferred_usage = rhi::ImageUsage::None;
-    rhi::ResourceUsage          initial_usage  = rhi::ResourceUsage::Undefined;
-    rhi::ResourceUsage          final_usage    = rhi::ResourceUsage::Undefined;
-    std::uint32_t               first_pass     = kInvalidPass;
-    std::uint32_t               last_pass      = kInvalidPass;
-    bool                        live           = false;
-    std::shared_ptr<rhi::Image> physical;
+template <typename Desc, typename Usage, typename Physical>
+struct VirtualResource {
+    std::string               name;
+    Desc                      desc{};
+    ResourceOrigin            origin        = ResourceOrigin::Transient;
+    Usage                     inferred_usage{};
+    rhi::ResourceUsage        initial_usage = rhi::ResourceUsage::Undefined;
+    rhi::ResourceUsage        final_usage   = rhi::ResourceUsage::Undefined;
+    std::uint32_t             first_pass    = kInvalidPass;
+    std::uint32_t             last_pass     = kInvalidPass;
+    bool                      live          = false;
+    std::shared_ptr<Physical> physical;
 };
 
-struct VirtualBuffer {
-    std::string                  name;
-    BufferDesc                   desc;
-    ResourceOrigin               origin         = ResourceOrigin::Transient;
-    rhi::BufferUsage             inferred_usage = rhi::BufferUsage::None;
-    rhi::ResourceUsage           initial_usage  = rhi::ResourceUsage::Undefined;
-    rhi::ResourceUsage           final_usage    = rhi::ResourceUsage::Undefined;
-    std::uint32_t                first_pass     = kInvalidPass;
-    std::uint32_t                last_pass      = kInvalidPass;
-    bool                         live           = false;
-    std::shared_ptr<rhi::Buffer> physical;
-};
+using VirtualImage  = VirtualResource<ImageDesc, rhi::ImageUsage, rhi::Image>;
+using VirtualBuffer = VirtualResource<BufferDesc, rhi::BufferUsage, rhi::Buffer>;
 
 struct ImageAccess {
     ImageHandle                handle;
