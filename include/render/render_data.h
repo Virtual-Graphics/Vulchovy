@@ -32,7 +32,12 @@ struct Environment {
     glm::vec3     ambient_color_{ 0.1f };
     glm::vec4     clear_color_{ 0.1f, 0.1f, 0.1f, 1.0f };
     TextureHandle skybox_;
-    bool          skybox_enabled_ = false;
+    bool          skybox_enabled_  = false;
+    bool          hdr_enabled_     = false;
+    bool          bloom_enabled_   = false;
+    float         bloom_threshold_ = 1.0f;
+    float         bloom_intensity_ = 0.35f;
+    float         exposure_        = 1.0f;
 };
 
 // A single mesh draw: transform + GPU resource handles.

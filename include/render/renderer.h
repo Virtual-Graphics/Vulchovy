@@ -3,12 +3,14 @@
 #include "render/frame/frame_manager.h"
 #include "render/frame_graph/frame_graph.h"
 #include "render/frame_graph/transient_pool.h"
+#include "render/passes/bloom_pass.h"
 #include "render/passes/debug_pass.h"
 #include "render/passes/forward_pass.h"
 #include "render/passes/pick_pass.h"
 #include "render/passes/shadow_pass.h"
 #include "render/passes/skybox_pass.h"
 #include "render/passes/sprite_pass.h"
+#include "render/passes/tone_mapping_pass.h"
 #include "render/render_blackboard.h"
 #include "render/render_data.h"
 #include "render/render_target.h"
@@ -87,6 +89,8 @@ private:
     ForwardPass       forward_pass_;
     SkyboxPass        skybox_pass_;
     SpritePass        sprite_pass_;
+    BloomPass         bloom_pass_;
+    ToneMappingPass   tone_mapping_pass_;
     DebugPass         debug_pass_;
     PickPass          pick_pass_;
     fg::TransientPool transient_pool_;

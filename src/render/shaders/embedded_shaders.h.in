@@ -17,5 +17,10 @@ inline constexpr char debug_line_vert[] = R"vulcal_glsl(@DEBUG_LINE_VERT@)vulcal
 inline constexpr char debug_line_frag[] = R"vulcal_glsl(@DEBUG_LINE_FRAG@)vulcal_glsl";
 inline constexpr char skybox_vert[] = R"vulcal_glsl(@SKYBOX_VERT@)vulcal_glsl";
 inline constexpr char skybox_frag[] = R"vulcal_glsl(@SKYBOX_FRAG@)vulcal_glsl";
+inline constexpr char fullscreen_vert[] = R"vulcal_glsl(@FULLSCREEN_VERT@)vulcal_glsl";
+inline constexpr char bloom_prefilter_frag[] = R"vulcal_glsl(@BLOOM_PREFILTER_FRAG@)vulcal_glsl";
+inline constexpr char bloom_downsample_frag[] = R"vulcal_glsl(@BLOOM_DOWNSAMPLE_FRAG@)vulcal_glsl";
+inline constexpr char bloom_upsample_frag[] = R"vulcal_glsl(@BLOOM_UPSAMPLE_FRAG@)vulcal_glsl";
+inline constexpr char tone_mapping_frag[] = R"vulcal_glsl(@TONE_MAPPING_FRAG@)vulcal_glsl";
 
 } // namespace vulchovy::render::shaders

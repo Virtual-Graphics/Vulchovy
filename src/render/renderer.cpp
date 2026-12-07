@@ -74,6 +74,8 @@ Renderer::Renderer(rhi::Device& device)
       forward_pass_(device),
       skybox_pass_(device),
       sprite_pass_(device),
+      bloom_pass_(device),
+      tone_mapping_pass_(device),
       debug_pass_(device),
       pick_pass_(device),
       transient_pool_(device),
@@ -114,10 +116,47 @@ void Renderer::abort_frame() {
 void Renderer::add_scene_passes(fg::FrameGraph& graph, fg::Blackboard& blackboard, const RenderData& data) {
     // Handle resolution & validation happens before recording; invalid handles leave the command buffer untouched.
     auto resolved = resolve_scene(resources_, data);
+    const MainTargetData output_target = blackboard.get<MainTargetData>();
+    if (!data.environment_.hdr_enabled_ || !output_target.color ||
+        output_target.width == 0 || output_target.height == 0) {
+        shadow_pass_.add_to_graph(graph, blackboard, resolved);
+        forward_pass_.add_to_graph(graph, blackboard, resolved);
+        skybox_pass_.add_to_graph(graph, blackboard, resolved);
+        sprite_pass_.add_to_graph(graph, blackboard, resolved);
+        return;
+    }
+
+    fg::ImageHandle hdr_color{};
+    struct Empty {};
+    graph.add_pass<Empty>("HDRSceneTarget",
+        [&](fg::Builder& builder, Empty&) {
+            hdr_color = builder.create_image("HDRSceneColor", {
+                .format = rhi::ImageFormat::RGBA16Float,
+                .extent = { output_target.width, output_target.height, 1 },
+            });
+        },
+        [](const Empty&, const fg::Resources&, RenderContext&) {});
+
+    blackboard.set<MainTargetData>(MainTargetData{
+        .color  = hdr_color,
+        .depth  = output_target.depth,
+        .width  = output_target.width,
+        .height = output_target.height,
+    });
     shadow_pass_.add_to_graph(graph, blackboard, resolved);
     forward_pass_.add_to_graph(graph, blackboard, resolved);
     skybox_pass_.add_to_graph(graph, blackboard, resolved);
     sprite_pass_.add_to_graph(graph, blackboard, resolved);
+    blackboard.set<MainTargetData>(output_target);
+
+    fg::ImageHandle bloom_chain{};
+    if (data.environment_.bloom_enabled_) {
+        bloom_chain = bloom_pass_.add_to_graph(graph, hdr_color, output_target.width, output_target.height,
+                                               data.environment_.bloom_threshold_);
+    }
+    tone_mapping_pass_.add_to_graph(
+        graph, hdr_color, bloom_chain, output_target.color, data.environment_.exposure_,
+        data.environment_.bloom_enabled_ ? data.environment_.bloom_intensity_ : 0.0f);
 }
 
 void Renderer::add_pick_passes(fg::FrameGraph& graph, fg::Blackboard& blackboard, const RenderData& data,
