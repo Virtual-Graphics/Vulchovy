@@ -25,10 +25,18 @@ struct CommandBuffer::ReplayState {
 
 namespace {
 
-GLint component_count(VertexFormat format) {
+struct VertexAttributeFormat {
+    GLint     components;
+    GLenum    type;
+    GLboolean normalized;
+    GLuint    size_bytes;
+};
+
+VertexAttributeFormat vertex_attribute_format(VertexFormat format) {
     switch (format) {
-    case VertexFormat::Float32x2: return 2;
-    case VertexFormat::Float32x3: return 3;
+    case VertexFormat::Float32x2: return { 2, GL_FLOAT, GL_FALSE, 2 * sizeof(float) };
+    case VertexFormat::Float32x3: return { 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float) };
+    case VertexFormat::UNorm8x4:  return { 4, GL_UNSIGNED_BYTE, GL_TRUE, 4 * sizeof(std::uint8_t) };
     }
     throw std::invalid_argument("Unsupported vertex format");
 }
@@ -53,7 +61,7 @@ void validate_vertex_layout(const rhi::VertexLayout& layout, const DeviceLimits&
 
     std::vector<bool> locations(limits.max_vertex_attributes);
     for (const auto& attribute : layout.attributes) {
-        const auto size_bytes = static_cast<std::uint32_t>(component_count(attribute.format)) * sizeof(float);
+        const auto size_bytes = vertex_attribute_format(attribute.format).size_bytes;
         if (attribute.location >= locations.size() || locations[attribute.location] ||
             attribute.slot >= strides.size() || attribute.offset_bytes > limits.max_vertex_attribute_offset ||
             attribute.offset_bytes > strides[attribute.slot] || size_bytes > strides[attribute.slot] - attribute.offset_bytes) {
@@ -268,6 +276,7 @@ void CommandBuffer::end_rendering() {
             FrameBuffer::unbind();
             state.framebuffer.set_rendering_attachments({}, nullptr);
         }
+        glDisable(GL_SCISSOR_TEST);
         state.debug_scope.reset();
     });
     rendering_.reset();
@@ -299,8 +308,9 @@ void CommandBuffer::bind_pipeline(rhi::GraphicsPipeline& pipeline) {
         for (const auto location : state.enabled_attributes) glDisableVertexArrayAttrib(vao, location);
         state.enabled_attributes.clear();
         for (const auto& attribute : attributes) {
-            glVertexArrayAttribFormat(vao, attribute.location, component_count(attribute.format),
-                                      GL_FLOAT, GL_FALSE, attribute.offset_bytes);
+            const auto fmt = vertex_attribute_format(attribute.format);
+            glVertexArrayAttribFormat(vao, attribute.location, fmt.components, fmt.type,
+                                      fmt.normalized, attribute.offset_bytes);
             glVertexArrayAttribBinding(vao, attribute.location, attribute.slot);
             glEnableVertexArrayAttrib(vao, attribute.location);
             state.enabled_attributes.push_back(attribute.location);
@@ -309,6 +319,14 @@ void CommandBuffer::bind_pipeline(rhi::GraphicsPipeline& pipeline) {
         native.program().use();
     });
     vertex_layout_bindings_ = std::move(bindings);
+}
+
+void CommandBuffer::set_scissor(std::int32_t x, std::int32_t y, std::uint32_t width, std::uint32_t height) {
+    require_rendering();
+    commands_.emplace_back([x, y, width, height](ReplayState&) {
+        glEnable(GL_SCISSOR_TEST);
+        glScissor(x, y, static_cast<GLsizei>(width), static_cast<GLsizei>(height));
+    });
 }
 
 void CommandBuffer::bind_uniform_buffer(std::uint32_t binding, rhi::Buffer& buffer,

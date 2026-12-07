@@ -28,6 +28,7 @@ public:
 
     // Binds a compiled graphics pipeline (shaders, vertex layout, raster/depth/blend state).
     virtual void bind_pipeline(GraphicsPipeline& pipeline) = 0;
+    virtual void set_scissor(std::int32_t x, std::int32_t y, std::uint32_t width, std::uint32_t height) = 0;
 
     // Binds a uniform buffer range to a numbered binding point.
     // size_bytes = 0 means the whole buffer from offset_bytes.

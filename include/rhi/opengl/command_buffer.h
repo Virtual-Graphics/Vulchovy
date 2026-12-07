@@ -24,6 +24,7 @@ public:
     void end() override;
 
     void bind_pipeline(rhi::GraphicsPipeline& pipeline) override;
+    void set_scissor(std::int32_t x, std::int32_t y, std::uint32_t width, std::uint32_t height) override;
     void bind_uniform_buffer(std::uint32_t binding, rhi::Buffer& buffer,
                              std::size_t offset_bytes, std::size_t size_bytes) override;
     void update_buffer(rhi::Buffer& buffer, std::span<const std::byte> bytes,

@@ -5,7 +5,7 @@
 
 namespace vulchovy::rhi {
 
-enum class VertexFormat { Float32x2, Float32x3 };
+enum class VertexFormat { Float32x2, Float32x3, UNorm8x4 };
 
 struct VertexBinding {
     std::uint32_t slot;
