@@ -48,6 +48,7 @@ add_library(vulchovy STATIC
     src/render/frame_graph/builder.cpp
     src/render/frame_graph/compiler.cpp
     src/render/frame_graph/frame_graph.cpp
+    src/render/frame_graph/resources.cpp
     src/render/frame_graph/transient_pool.cpp
     src/render/render_context.cpp
     src/render/render_target.cpp
