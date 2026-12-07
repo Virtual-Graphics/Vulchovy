@@ -1,13 +1,17 @@
 #pragma once
 
 #include "render/passes/pass.h"
-#include "render/renderer.h"
 #include "rhi/buffer.h"
 
 #include <cstdint>
 #include <memory>
 
 namespace vulchovy::render {
+
+struct PickRequest {
+    std::uint32_t x = 0;
+    std::uint32_t y = 0;
+};
 
 class PickPass final {
 public:

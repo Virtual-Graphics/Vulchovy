@@ -1,17 +1,23 @@
 #pragma once
 
+#include "render/frame/frame_manager.h"
 #include "render/frame_graph/frame_graph.h"
+#include "render/frame_graph/transient_pool.h"
+#include "render/passes/forward_pass.h"
+#include "render/passes/pick_pass.h"
+#include "render/passes/shadow_pass.h"
+#include "render/passes/sprite_pass.h"
 #include "render/render_blackboard.h"
 #include "render/render_data.h"
 #include "render/render_target.h"
 #include "render/resources/material.h"
 #include "render/resources/mesh_data.h"
+#include "render/resources/resource_manager.h"
 #include "render/resources/resources_handle.h"
 #include "render/resources/texture_data.h"
 
 #include <cstdint>
 #include <functional>
-#include <memory>
 
 namespace vulchovy::rhi {
 class Device;
@@ -24,15 +30,12 @@ struct RenderHooks {
     std::function<void(fg::FrameGraph&, fg::Blackboard&)> after_scene;
 };
 
-struct PickRequest {
-    std::uint32_t x = 0;
-    std::uint32_t y = 0;
-};
-
 class Renderer {
 public:
     explicit Renderer(rhi::Device& device);
     ~Renderer();
+    Renderer(const Renderer&) = delete;
+    Renderer& operator=(const Renderer&) = delete;
 
     MeshHandle create_mesh(const MeshData& data);
     void destroy_mesh(MeshHandle mesh);
@@ -69,8 +72,21 @@ public:
     std::uint32_t wait_and_read_pick_id();
 
 private:
-    struct Impl;
-    std::unique_ptr<Impl> impl_;
+    void render(const RenderData& data, const RenderAttachments* attachments,
+                std::uint32_t width, std::uint32_t height, const RenderHooks& hooks);
+
+    rhi::Device&      device_;
+    ResourceManager   resources_;
+    ShadowPass        shadow_pass_;
+    ForwardPass       forward_pass_;
+    SpritePass        sprite_pass_;
+    PickPass          pick_pass_;
+    fg::TransientPool transient_pool_;
+    fg::FrameGraph    frame_graph_;
+    fg::Blackboard    blackboard_;
+    // 声明在最后，因此最先析构：先等待 in-flight 帧完成，再释放 FrameGraph、TransientPool、各 Pass 和资源。
+    FrameManager      frames_;
+    bool              frame_failed_ = false;
 };
 
 } // namespace vulchovy::render
