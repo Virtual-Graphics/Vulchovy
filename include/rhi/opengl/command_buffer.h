@@ -37,6 +37,7 @@ public:
                             std::size_t offset_bytes = 0) override;
     void bind_index_buffer(std::shared_ptr<rhi::Buffer> buffer, IndexType type,
                            std::size_t offset_bytes = 0) override;
+    void draw(std::uint32_t vertex_count, std::uint32_t first_vertex = 0) override;
     void draw_indexed(std::uint32_t index_count, std::uint32_t first_index = 0,
                       std::int32_t base_vertex = 0) override;
 
@@ -66,6 +67,7 @@ private:
     State state_ = State::Initial;
     std::optional<RenderingEnd> rendering_;
     std::optional<std::vector<VertexBinding>> vertex_layout_bindings_;
+    PrimitiveTopology topology_ = PrimitiveTopology::Triangles;
     std::vector<BufferBinding> vertex_buffers_;
     BufferBinding index_buffer_;
     IndexType index_type_ = IndexType::Uint32;

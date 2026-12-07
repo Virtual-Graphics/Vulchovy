@@ -3,6 +3,7 @@
 #include "render/frame/frame_manager.h"
 #include "render/frame_graph/frame_graph.h"
 #include "render/frame_graph/transient_pool.h"
+#include "render/passes/debug_pass.h"
 #include "render/passes/forward_pass.h"
 #include "render/passes/pick_pass.h"
 #include "render/passes/shadow_pass.h"
@@ -71,6 +72,10 @@ public:
     // Waits for submitted GPU work and returns the entity ID (0 = background) from the last pick pass.
     std::uint32_t wait_and_read_pick_id();
 
+    // Adds DebugPass (world grid and debug lines) to an external FrameGraph using MainTargetData on blackboard.
+    void add_debug_pass(fg::FrameGraph& graph, fg::Blackboard& blackboard,
+                        const CameraData& camera, const DebugDrawData& debug_data);
+
 private:
     void render(const RenderData& data, const RenderAttachments* attachments,
                 std::uint32_t width, std::uint32_t height, const RenderHooks& hooks);
@@ -80,6 +85,7 @@ private:
     ShadowPass        shadow_pass_;
     ForwardPass       forward_pass_;
     SpritePass        sprite_pass_;
+    DebugPass         debug_pass_;
     PickPass          pick_pass_;
     fg::TransientPool transient_pool_;
     fg::FrameGraph    frame_graph_;

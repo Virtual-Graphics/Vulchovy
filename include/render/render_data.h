@@ -63,4 +63,15 @@ struct RenderData {
     std::vector<SpriteItem> sprites_;
 };
 
+struct DebugLine {
+    glm::vec3 start{ 0.0f };
+    glm::vec3 end{ 0.0f };
+    glm::vec4 color{ 1.0f };
+    bool      depth_tested = true;
+};
+
+struct DebugDrawData {
+    std::vector<DebugLine> lines;
+};
+
 } // namespace vulchovy::render

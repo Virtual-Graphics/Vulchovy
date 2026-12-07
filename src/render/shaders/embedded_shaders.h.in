@@ -13,5 +13,7 @@ inline constexpr char pick_mesh_vert[] = R"vulcal_glsl(@PICK_MESH_VERT@)vulcal_g
 inline constexpr char pick_mesh_frag[] = R"vulcal_glsl(@PICK_MESH_FRAG@)vulcal_glsl";
 inline constexpr char pick_sprite_vert[] = R"vulcal_glsl(@PICK_SPRITE_VERT@)vulcal_glsl";
 inline constexpr char pick_sprite_frag[] = R"vulcal_glsl(@PICK_SPRITE_FRAG@)vulcal_glsl";
+inline constexpr char debug_line_vert[] = R"vulcal_glsl(@DEBUG_LINE_VERT@)vulcal_glsl";
+inline constexpr char debug_line_frag[] = R"vulcal_glsl(@DEBUG_LINE_FRAG@)vulcal_glsl";
 
 } // namespace vulchovy::render::shaders

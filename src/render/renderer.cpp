@@ -65,6 +65,7 @@ Renderer::Renderer(rhi::Device& device)
       shadow_pass_(device),
       forward_pass_(device),
       sprite_pass_(device),
+      debug_pass_(device),
       pick_pass_(device),
       transient_pool_(device),
       frame_graph_(transient_pool_),
@@ -118,6 +119,11 @@ void Renderer::add_pick_passes(fg::FrameGraph& graph, fg::Blackboard& blackboard
 std::uint32_t Renderer::wait_and_read_pick_id() {
     frames_.wait_idle();
     return pick_pass_.read_result();
+}
+
+void Renderer::add_debug_pass(fg::FrameGraph& graph, fg::Blackboard& blackboard,
+                              const CameraData& camera, const DebugDrawData& debug_data) {
+    debug_pass_.add_to_graph(graph, blackboard, camera, debug_data);
 }
 
 void Renderer::execute_graph(const std::function<void(fg::FrameGraph&, fg::Blackboard&)>& build_fn) {

@@ -43,6 +43,16 @@ VertexAttributeFormat vertex_attribute_format(VertexFormat format) {
     throw std::invalid_argument("Unsupported vertex format");
 }
 
+GLenum gl_topology(PrimitiveTopology topology) {
+    switch (topology) {
+    case PrimitiveTopology::Triangles:     return GL_TRIANGLES;
+    case PrimitiveTopology::TriangleStrip: return GL_TRIANGLE_STRIP;
+    case PrimitiveTopology::Lines:         return GL_LINES;
+    case PrimitiveTopology::Points:        return GL_POINTS;
+    }
+    throw std::invalid_argument("Unsupported primitive topology");
+}
+
 std::size_t index_element_size(IndexType type) {
     switch (type) {
     case IndexType::Uint16: return sizeof(std::uint16_t);
@@ -348,6 +358,7 @@ void CommandBuffer::end_rendering() {
     });
     rendering_.reset();
     vertex_layout_bindings_.reset();
+    topology_ = PrimitiveTopology::Triangles;
     vertex_buffers_.clear();
     index_buffer_ = {};
 }
@@ -386,6 +397,7 @@ void CommandBuffer::bind_pipeline(rhi::GraphicsPipeline& pipeline) {
         native.program().use();
     });
     vertex_layout_bindings_ = std::move(bindings);
+    topology_ = native.desc().topology;
 }
 
 void CommandBuffer::set_scissor(std::int32_t x, std::int32_t y, std::uint32_t width, std::uint32_t height) {
@@ -460,6 +472,49 @@ void CommandBuffer::bind_index_buffer(std::shared_ptr<rhi::Buffer> buffer, Index
     index_type_ = type;
 }
 
+void CommandBuffer::draw(std::uint32_t vertex_count, std::uint32_t first_vertex) {
+    require_rendering();
+    if (vertex_count == 0) return;
+    if (!vertex_layout_bindings_) {
+        throw std::logic_error("Draw requires a bound pipeline");
+    }
+    if (vertex_count > static_cast<std::uint32_t>(std::numeric_limits<GLsizei>::max()) ||
+        first_vertex > static_cast<std::uint32_t>(std::numeric_limits<GLint>::max())) {
+        throw std::invalid_argument("Draw vertex range exceeds GL limits");
+    }
+
+    struct DrawVertexBinding {
+        VertexBinding layout;
+        BufferBinding buffer;
+    };
+    std::vector<DrawVertexBinding> vertices;
+    vertices.reserve(vertex_layout_bindings_->size());
+    for (const auto& binding : *vertex_layout_bindings_) {
+        if (binding.slot >= vertex_buffers_.size() || !vertex_buffers_[binding.slot].buffer) {
+            throw std::logic_error("Draw is missing a vertex buffer required by the pipeline");
+        }
+        const auto& buf = vertex_buffers_[binding.slot];
+        if (binding.stride_bytes > 0) {
+            const auto available = (buf.buffer->desc().size_bytes - buf.offset_bytes) / binding.stride_bytes;
+            if (first_vertex > available || vertex_count > available - first_vertex) {
+                throw std::invalid_argument("Draw exceeds vertex buffer range");
+            }
+        }
+        vertices.push_back({ binding, buf });
+    }
+    const GLenum primitive = gl_topology(topology_);
+    commands_.emplace_back([vertices = std::move(vertices), primitive, first_vertex, vertex_count](ReplayState& state) {
+        const auto& vao = *state.vertex_array;
+        for (const auto& binding : vertices) {
+            glVertexArrayVertexBuffer(vao.id(), binding.layout.slot, binding.buffer.buffer->native_buffer(),
+                                      static_cast<GLintptr>(binding.buffer.offset_bytes),
+                                      static_cast<GLsizei>(binding.layout.stride_bytes));
+        }
+        vao.bind();
+        glDrawArrays(primitive, static_cast<GLint>(first_vertex), static_cast<GLsizei>(vertex_count));
+    });
+}
+
 void CommandBuffer::draw_indexed(std::uint32_t index_count, std::uint32_t first_index, std::int32_t base_vertex) {
     require_rendering();
     if (index_count == 0) return;
@@ -486,9 +541,10 @@ void CommandBuffer::draw_indexed(std::uint32_t index_count, std::uint32_t first_
         vertices.push_back({ binding, vertex_buffers_[binding.slot] });
     }
     const GLenum native_type = index_type_ == IndexType::Uint16 ? GL_UNSIGNED_SHORT : GL_UNSIGNED_INT;
-    const auto index_offset = index_buffer_.offset_bytes + first_index * element_size;
+    const GLenum primitive   = gl_topology(topology_);
+    const auto index_offset  = index_buffer_.offset_bytes + first_index * element_size;
     commands_.emplace_back([vertices = std::move(vertices), index = index_buffer_.buffer,
-                            native_type, index_offset, index_count, base_vertex](ReplayState& state) {
+                            primitive, native_type, index_offset, index_count, base_vertex](ReplayState& state) {
         const auto& vao = *state.vertex_array;
         for (const auto& binding : vertices) {
             glVertexArrayVertexBuffer(vao.id(), binding.layout.slot, binding.buffer.buffer->native_buffer(),
@@ -497,7 +553,7 @@ void CommandBuffer::draw_indexed(std::uint32_t index_count, std::uint32_t first_
         }
         glVertexArrayElementBuffer(vao.id(), index->native_buffer());
         vao.bind();
-        glDrawElementsBaseVertex(GL_TRIANGLES, static_cast<GLsizei>(index_count), native_type,
+        glDrawElementsBaseVertex(primitive, static_cast<GLsizei>(index_count), native_type,
                                  reinterpret_cast<const void*>(index_offset), base_vertex);
     });
 }

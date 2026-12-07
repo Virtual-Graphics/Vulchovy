@@ -56,6 +56,7 @@ public:
 
     virtual void bind_vertex_buffer(std::uint32_t slot, std::shared_ptr<Buffer> buffer, std::size_t offset_bytes = 0) = 0;
     virtual void bind_index_buffer(std::shared_ptr<Buffer> buffer, IndexType type, std::size_t offset_bytes = 0) = 0;
+    virtual void draw(std::uint32_t vertex_count, std::uint32_t first_vertex = 0) = 0;
     virtual void draw_indexed(std::uint32_t index_count, std::uint32_t first_index = 0, std::int32_t  base_vertex  = 0) = 0;
 
 protected:
