@@ -1,5 +1,6 @@
 #include "render/frame_graph/resources.h"
 #include "render/frame_graph/frame_graph.h"
+#include "rhi/log.h"
 
 #include <algorithm>
 #include <stdexcept>
@@ -14,7 +15,10 @@ std::shared_ptr<rhi::Image> Resources::image_ptr(ImageHandle handle) const {
     const auto& pass = graph_.passes_[pass_index_];
     const bool ok    = std::any_of(pass.image_accesses.begin(), pass.image_accesses.end(),
                                    [&](const auto& a) { return a.handle == handle; });
-    if (!ok) throw std::logic_error("Pass '" + pass.name + "' accessed undeclared image '" + v.name + "'");
+    if (!ok) {
+        rhi::log::error("FrameGraph: pass '{}' accessed undeclared image '{}'", pass.name, v.name);
+        throw std::logic_error("Pass '" + pass.name + "' accessed undeclared image '" + v.name + "'");
+    }
     if (!v.physical) throw std::logic_error("Image '" + v.name + "' has no backing rhi::Image");
     return v.physical;
 }
@@ -47,7 +51,10 @@ std::shared_ptr<rhi::Buffer> Resources::buffer_ptr(BufferHandle handle) const {
     const auto& pass = graph_.passes_[pass_index_];
     const bool ok    = std::any_of(pass.buffer_accesses.begin(), pass.buffer_accesses.end(),
                                    [&](const auto& a) { return a.handle == handle; });
-    if (!ok) throw std::logic_error("Pass '" + pass.name + "' accessed undeclared buffer '" + v.name + "'");
+    if (!ok) {
+        rhi::log::error("FrameGraph: pass '{}' accessed undeclared buffer '{}'", pass.name, v.name);
+        throw std::logic_error("Pass '" + pass.name + "' accessed undeclared buffer '" + v.name + "'");
+    }
     if (!v.physical) throw std::logic_error("Buffer '" + v.name + "' has no backing rhi::Buffer");
     return v.physical;
 }

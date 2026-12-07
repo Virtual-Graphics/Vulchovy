@@ -1,4 +1,5 @@
 #include "compiler.h"
+#include "rhi/log.h"
 
 #include <algorithm>
 #include <functional>
@@ -43,6 +44,16 @@ void Compiler::compile() {
     cull_dead_passes(topo_order);
     allocate_transients();
     synthesize_barriers_and_rendering();
+
+    if (rhi::log::enabled(rhi::LogLevel::Trace)) {
+        std::size_t barriers = graph_.epilogue_image_barriers_.size() + graph_.epilogue_buffer_barriers_.size();
+        for (const std::uint32_t id : graph_.compiled_passes_) {
+            barriers += graph_.passes_[id].pre_image_barriers.size() + graph_.passes_[id].pre_buffer_barriers.size();
+        }
+        rhi::log::trace("FrameGraph: compiled {}/{} live passes, {} images, {} buffers, {} barriers",
+                        graph_.compiled_passes_.size(), graph_.passes_.size(),
+                        graph_.images_.size(), graph_.buffers_.size(), barriers);
+    }
 }
 
 // Build RAW / WAR / WAW edges purely via overlapping range checks across passes.
@@ -95,7 +106,10 @@ std::vector<std::uint32_t> Compiler::topological_sort() const {
             if (--in_degree[next] == 0) ready.push(next);
         }
     }
-    if (order.size() != n) throw std::logic_error("Cycle detected in FrameGraph pass dependencies");
+    if (order.size() != n) {
+        rhi::log::error("FrameGraph: cycle detected in pass dependencies ({} passes)", n);
+        throw std::logic_error("Cycle detected in FrameGraph pass dependencies");
+    }
     return order;
 }
 
@@ -135,6 +149,8 @@ void Compiler::cull_dead_passes(const std::vector<std::uint32_t>& topo_order) {
         if (graph_.passes_[id].live) {
             graph_.passes_[id].exec_order = static_cast<std::uint32_t>(graph_.compiled_passes_.size());
             graph_.compiled_passes_.push_back(id);
+        } else {
+            rhi::log::trace("FrameGraph: culled dead pass '{}'", graph_.passes_[id].name);
         }
     }
 }

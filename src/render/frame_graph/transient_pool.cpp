@@ -1,6 +1,7 @@
 #include "render/frame_graph/transient_pool.h"
 
 #include "rhi/device.h"
+#include "rhi/log.h"
 
 #include <algorithm>
 #include <stdexcept>
@@ -30,10 +31,15 @@ void TransientPool::begin_frame(std::uint64_t frame_index, DeferReleaseFn defer_
         if (obj && defer_release) defer_release(std::move(obj));
     };
 
+    std::size_t evicted_views   = 0;
+    std::size_t evicted_images  = 0;
+    std::size_t evicted_buffers = 0;
+
     for (auto it = view_cache_.begin(); it != view_cache_.end();) {
         if (expired(it->second.last_used_frame)) {
             for (auto& [_, view] : it->second.views) release(std::move(view));
             it = view_cache_.erase(it);
+            ++evicted_views;
         } else {
             ++it;
         }
@@ -46,14 +52,21 @@ void TransientPool::begin_frame(std::uint64_t frame_index, DeferReleaseFn defer_
             view_cache_.erase(vit);
         }
         release(std::move(entry.image));
+        ++evicted_images;
         return true;
     });
 
     std::erase_if(free_buffers_, [&](PooledBuffer& entry) {
         if (!expired(entry.last_used_frame)) return false;
         release(std::move(entry.buffer));
+        ++evicted_buffers;
         return true;
     });
+
+    if (evicted_images > 0 || evicted_buffers > 0 || evicted_views > 0) {
+        rhi::log::debug("TransientPool: evicted {} images, {} buffers, {} view buckets (frame {})",
+                        evicted_images, evicted_buffers, evicted_views, frame_index);
+    }
 }
 
 std::shared_ptr<rhi::Image> TransientPool::acquire_image(const rhi::ImageDesc& desc) {
@@ -62,10 +75,14 @@ std::shared_ptr<rhi::Image> TransientPool::acquire_image(const rhi::ImageDesc& d
         if (it->key == key) {
             auto img = std::move(it->image);
             free_images_.erase(it);
+            rhi::log::trace("TransientPool: reused image '{}' ({}x{})",
+                            desc.debug_name, desc.extent.width, desc.extent.height);
             return img;
         }
     }
     ++total_created_images_;
+    rhi::log::debug("TransientPool: created image '{}' ({}x{}, mips={}, layers={})",
+                    desc.debug_name, desc.extent.width, desc.extent.height, desc.mip_levels, desc.array_layers);
     return device_.create_image(desc);
 }
 
@@ -80,10 +97,12 @@ std::shared_ptr<rhi::Buffer> TransientPool::acquire_buffer(const rhi::BufferDesc
         if (it->key == desc) {
             auto buf = std::move(it->buffer);
             free_buffers_.erase(it);
+            rhi::log::trace("TransientPool: reused buffer ({} bytes)", desc.size_bytes);
             return buf;
         }
     }
     ++total_created_buffers_;
+    rhi::log::debug("TransientPool: created buffer ({} bytes)", desc.size_bytes);
     return device_.create_buffer(desc);
 }
 
