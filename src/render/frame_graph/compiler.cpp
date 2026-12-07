@@ -211,9 +211,11 @@ void Compiler::build_rendering_info(detail::PassNode& pass, std::uint32_t exec_i
         }
     }
 
-    bool any_bb = false, any_offscreen = false;
-    auto check_origin = [&](ImageHandle h) {
-        (graph_.images_[h.index].origin == detail::ResourceOrigin::Backbuffer ? any_bb : any_offscreen) = true;
+    bool any_bb        = false;
+    bool any_offscreen = false;
+    auto check_origin  = [&](ImageHandle h) {
+        if (graph_.images_[h.index].origin == detail::ResourceOrigin::Backbuffer) any_bb = true;
+        else any_offscreen = true;
     };
     for (const auto& c : pass.color_attachments) check_origin(c.handle);
     if (pass.depth_attachment) check_origin(pass.depth_attachment->handle);
@@ -243,14 +245,19 @@ void Compiler::build_rendering_info(detail::PassNode& pass, std::uint32_t exec_i
         formats.color_formats[i] = v.desc.format;
 
         auto ops = decl.ops;
-        if (v.origin == detail::ResourceOrigin::Transient && v.last_pass == exec_idx) ops.store = rhi::StoreOp::DontCare;
+        if (v.origin == detail::ResourceOrigin::Transient && v.last_pass == exec_idx) {
+            ops.store = rhi::StoreOp::DontCare;
+        }
 
         std::shared_ptr<rhi::ImageView> view;
         if (!any_bb) {
             view = graph_.pool_.get_or_create_view(v.physical, {
-                .type = rhi::ImageViewType::D2, .kind = rhi::ImageViewUsage::ColorAttachment,
-                .format = v.desc.format, .aspect = rhi::ImageAspect::Color,
-                .range = decl.range, .debug_name = v.name + ".color_att",
+                .type       = rhi::ImageViewType::D2,
+                .kind       = rhi::ImageViewUsage::ColorAttachment,
+                .format     = v.desc.format,
+                .aspect     = rhi::ImageAspect::Color,
+                .range      = decl.range,
+                .debug_name = v.name + ".color_att",
             });
         }
         info.colors.push_back({ std::move(view), ops });
@@ -273,11 +280,16 @@ void Compiler::build_rendering_info(detail::PassNode& pass, std::uint32_t exec_i
 
         std::shared_ptr<rhi::ImageView> view;
         if (!any_bb) {
+            const auto aspect = rhi::has_stencil_format(v.desc.format)
+                                    ? rhi::ImageAspect::DepthStencil
+                                    : rhi::ImageAspect::Depth;
             view = graph_.pool_.get_or_create_view(v.physical, {
-                .type = rhi::ImageViewType::D2, .kind = rhi::ImageViewUsage::DepthStencilAttachment,
-                .format = v.desc.format,
-                .aspect = rhi::has_stencil_format(v.desc.format) ? rhi::ImageAspect::DepthStencil : rhi::ImageAspect::Depth,
-                .range = decl.range, .debug_name = v.name + ".depth_att",
+                .type       = rhi::ImageViewType::D2,
+                .kind       = rhi::ImageViewUsage::DepthStencilAttachment,
+                .format     = v.desc.format,
+                .aspect     = aspect,
+                .range      = decl.range,
+                .debug_name = v.name + ".depth_att",
             });
         }
         info.depth = rhi::RenderingAttachment<rhi::DepthAttachmentOps>{ std::move(view), ops };
@@ -295,7 +307,11 @@ void Compiler::synthesize_barriers_and_rendering() {
     for (std::uint16_t i = 0; i < graph_.images_.size(); ++i) {
         const auto& v = graph_.images_[i];
         if (v.origin == detail::ResourceOrigin::Imported && v.physical) {
-            img_states[v.physical.get()].push_back({ graph_.normalize_range(v, kAllSubresources), v.initial_usage, i });
+            img_states[v.physical.get()].push_back({
+                .range = graph_.normalize_range(v, kAllSubresources),
+                .usage = v.initial_usage,
+                .owner = i,
+            });
         }
     }
     for (std::uint16_t i = 0; i < graph_.buffers_.size(); ++i) {

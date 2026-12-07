@@ -28,11 +28,20 @@ ImageHandle FrameGraph::import_image(std::string_view name, std::shared_ptr<rhi:
     if (compiled_) throw std::logic_error("Cannot import resources after FrameGraph::compile()");
     if (!image) throw std::invalid_argument("Cannot import a null rhi::Image");
 
-    const auto& s = image->desc();
+    const auto& s  = image->desc();
     const auto idx = static_cast<std::uint16_t>(images_.size());
     images_.push_back(detail::VirtualImage{
-        .name          = std::string(name),
-        .desc          = { s.dimension, s.format, s.extent, s.mip_levels, s.array_layers, s.samples, s.cube_compatible, s.usage },
+        .name = std::string(name),
+        .desc = {
+            .dimension       = s.dimension,
+            .format          = s.format,
+            .extent          = s.extent,
+            .mip_levels      = s.mip_levels,
+            .array_layers    = s.array_layers,
+            .samples         = s.samples,
+            .cube_compatible = s.cube_compatible,
+            .extra_usage     = s.usage,
+        },
         .origin        = detail::ResourceOrigin::Imported,
         .initial_usage = initial_usage,
         .final_usage   = final_usage,
@@ -65,8 +74,12 @@ BufferHandle FrameGraph::import_buffer(std::string_view name, std::shared_ptr<rh
     const auto& s  = buffer->desc();
     const auto idx = static_cast<std::uint16_t>(buffers_.size());
     buffers_.push_back(detail::VirtualBuffer{
-        .name          = std::string(name),
-        .desc          = { s.size_bytes, s.memory, s.usage },
+        .name = std::string(name),
+        .desc = {
+            .size_bytes  = s.size_bytes,
+            .memory      = s.memory,
+            .extra_usage = s.usage,
+        },
         .origin        = detail::ResourceOrigin::Imported,
         .initial_usage = initial_usage,
         .final_usage   = final_usage,
@@ -79,7 +92,12 @@ std::uint32_t FrameGraph::register_pass(bool is_graphics, std::string_view name,
                                         std::unique_ptr<detail::PassCallback> callback) {
     if (compiled_) throw std::logic_error("Cannot add passes after FrameGraph::compile()");
     const auto id = static_cast<std::uint32_t>(passes_.size());
-    passes_.push_back(detail::PassNode{ .id = id, .is_graphics = is_graphics, .name = std::string(name), .callback = std::move(callback) });
+    passes_.push_back(detail::PassNode{
+        .id          = id,
+        .is_graphics = is_graphics,
+        .name        = std::string(name),
+        .callback    = std::move(callback),
+    });
     return id;
 }
 

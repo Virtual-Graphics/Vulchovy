@@ -174,12 +174,12 @@ private:
     std::uint32_t register_pass(bool is_graphics, std::string_view name,
                                 std::unique_ptr<detail::PassCallback> callback);
 
-    detail::VirtualImage&       require_image(ImageHandle handle);
-    const detail::VirtualImage& require_image(ImageHandle handle) const;
-    detail::VirtualBuffer&      require_buffer(BufferHandle handle);
+    detail::VirtualImage&        require_image(ImageHandle handle);
+    const detail::VirtualImage&  require_image(ImageHandle handle) const;
+    detail::VirtualBuffer&       require_buffer(BufferHandle handle);
     const detail::VirtualBuffer& require_buffer(BufferHandle handle) const;
-    rhi::ImageSubresourceRange  normalize_range(const detail::VirtualImage& img,
-                                                rhi::ImageSubresourceRange range) const;
+    rhi::ImageSubresourceRange   normalize_range(const detail::VirtualImage& img,
+                                                 rhi::ImageSubresourceRange range) const;
 
     TransientPool&                      pool_;
     std::uint16_t                       generation_ = 1;
