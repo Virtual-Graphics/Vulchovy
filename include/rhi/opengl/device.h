@@ -22,7 +22,10 @@ public:
     const DeviceLimits& limits() const override;
 
     std::unique_ptr<rhi::CommandBuffer> create_command_buffer() override;
-    void submit(rhi::CommandBuffer& commands) override;
+    void submit(rhi::CommandBuffer& commands, rhi::Fence* signal) override;
+
+    std::unique_ptr<rhi::Fence> create_fence() override;
+    void wait(rhi::Fence& fence) override;
 
     std::shared_ptr<rhi::GraphicsPipeline> create_graphics_pipeline(const rhi::GraphicsPipelineDesc& desc) override;
 

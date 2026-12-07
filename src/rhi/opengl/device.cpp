@@ -4,6 +4,7 @@
 #include "rhi/opengl/command_buffer.h"
 #include "rhi/opengl/debug.h"
 #include "rhi/opengl/device_buffer.h"
+#include "rhi/opengl/fence.h"
 #include "rhi/opengl/frame_buffer.h"
 #include "rhi/opengl/image.h"
 #include "rhi/opengl/image_view.h"
@@ -46,6 +47,7 @@ Device::Device(ProcLoader load_proc) {
     GLint vertex_attributes = 0;
     GLint vertex_stride = 0;
     GLint vertex_attribute_offset = 0;
+    GLint uniform_offset_alignment = 0;
     glGetIntegerv(GL_MAX_TEXTURE_SIZE, &texture_size);
     glGetIntegerv(GL_MAX_FRAMEBUFFER_WIDTH, &framebuffer_width);
     glGetIntegerv(GL_MAX_FRAMEBUFFER_HEIGHT, &framebuffer_height);
@@ -54,6 +56,7 @@ Device::Device(ProcLoader load_proc) {
     glGetIntegerv(GL_MAX_VERTEX_ATTRIBS, &vertex_attributes);
     glGetIntegerv(GL_MAX_VERTEX_ATTRIB_STRIDE, &vertex_stride);
     glGetIntegerv(GL_MAX_VERTEX_ATTRIB_RELATIVE_OFFSET, &vertex_attribute_offset);
+    glGetIntegerv(GL_UNIFORM_BUFFER_OFFSET_ALIGNMENT, &uniform_offset_alignment);
     limits_ = {
         .max_texture_size = static_cast<std::uint32_t>(texture_size),
         .max_render_target_width = static_cast<std::uint32_t>(std::min({ texture_size, framebuffer_width, viewport_size[0] })),
@@ -62,6 +65,7 @@ Device::Device(ProcLoader load_proc) {
         .max_vertex_attributes = static_cast<std::uint32_t>(vertex_attributes),
         .max_vertex_stride = static_cast<std::uint32_t>(vertex_stride),
         .max_vertex_attribute_offset = static_cast<std::uint32_t>(vertex_attribute_offset),
+        .uniform_buffer_offset_alignment = static_cast<std::uint32_t>(std::max(uniform_offset_alignment, 1)),
     };
     if (rhi::log::has_logger()) init_debug_output();
     rhi::log::info("OpenGL device initialized: {} ({} / {})",
@@ -81,15 +85,26 @@ std::unique_ptr<rhi::CommandBuffer> Device::create_command_buffer() {
     return std::make_unique<CommandBuffer>(*this);
 }
 
-void Device::submit(rhi::CommandBuffer& commands) {
+void Device::submit(rhi::CommandBuffer& commands, rhi::Fence* signal) {
     auto& native = require_opengl_command_buffer(commands);
-    if (&native.device() != this) { 
+    if (&native.device() != this) {
         throw std::invalid_argument("Command buffer belongs to another device");
     }
-    if (!framebuffer_) { 
+    Fence* fence = signal ? &require_opengl_fence(*this, *signal) : nullptr;
+    if (fence && fence->pending()) throw std::logic_error("Fence is already pending");
+    if (!framebuffer_) {
         framebuffer_ = std::make_unique<FrameBuffer>();
     }
     native.replay(*framebuffer_);
+    if (fence) fence->signal();
+}
+
+std::unique_ptr<rhi::Fence> Device::create_fence() {
+    return std::make_unique<Fence>(*this);
+}
+
+void Device::wait(rhi::Fence& fence) {
+    require_opengl_fence(*this, fence).wait();
 }
 
 std::shared_ptr<rhi::GraphicsPipeline> Device::create_graphics_pipeline(const rhi::GraphicsPipelineDesc& desc) {

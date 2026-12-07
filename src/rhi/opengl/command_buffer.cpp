@@ -107,29 +107,44 @@ void validate_attachment(const rhi::Device& device, const RenderingInfo& info,
     }
 }
 
-void discard_attachments(bool default_framebuffer, bool color, bool depth) {
-    std::array<GLenum, 2> attachments{};
+void discard_attachments(bool default_framebuffer, std::uint8_t color_mask, std::uint8_t color_count, bool depth) {
+    std::array<GLenum, kMaxColorAttachments + 1> attachments{};
     GLsizei count = 0;
-    if (color) attachments[count++] = default_framebuffer ? GL_COLOR : GL_COLOR_ATTACHMENT0;
-    if (depth) attachments[count++] = default_framebuffer ? GL_DEPTH : GL_DEPTH_ATTACHMENT;
+    if (default_framebuffer) {
+        if ((color_mask & 1u) != 0) attachments[count++] = GL_COLOR;
+        if (depth) attachments[count++] = GL_DEPTH;
+    } else {
+        for (std::uint8_t i = 0; i < color_count; ++i) {
+            if ((color_mask & (1u << i)) != 0) attachments[count++] = GL_COLOR_ATTACHMENT0 + i;
+        }
+        if (depth) attachments[count++] = GL_DEPTH_ATTACHMENT;
+    }
     if (count != 0) glInvalidateFramebuffer(GL_DRAW_FRAMEBUFFER, count, attachments.data());
 }
 
 void load_attachments(const RenderingInfo& info, bool default_framebuffer) {
-    discard_attachments(default_framebuffer, info.color && info.color->ops.load == LoadOp::DontCare,
+    std::uint8_t discard_mask = 0;
+    bool any_clear_color = false;
+    for (std::size_t i = 0; i < info.colors.size(); ++i) {
+        if (info.colors[i].ops.load == LoadOp::DontCare) discard_mask |= static_cast<std::uint8_t>(1u << i);
+        if (info.colors[i].ops.load == LoadOp::Clear) any_clear_color = true;
+    }
+    discard_attachments(default_framebuffer, discard_mask, static_cast<std::uint8_t>(info.colors.size()),
                         info.depth && info.depth->ops.load == LoadOp::DontCare);
-    const bool clear_color = info.color && info.color->ops.load == LoadOp::Clear;
+
     const bool clear_depth = info.depth && info.depth->ops.load == LoadOp::Clear;
-    if (!clear_color && !clear_depth) return;
+    if (!any_clear_color && !clear_depth) return;
 
     const GLboolean scissor = glIsEnabledi(GL_SCISSOR_TEST, 0);
     if (scissor) glDisablei(GL_SCISSOR_TEST, 0);
-    if (clear_color) {
+    for (std::size_t i = 0; i < info.colors.size(); ++i) {
+        if (info.colors[i].ops.load != LoadOp::Clear) continue;
+        const auto slot = static_cast<GLuint>(i);
         std::array<GLboolean, 4> mask{};
-        glGetBooleani_v(GL_COLOR_WRITEMASK, 0, mask.data());
-        glColorMaski(0, GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
-        glClearBufferfv(GL_COLOR, 0, glm::value_ptr(info.color->ops.clear));
-        glColorMaski(0, mask[0], mask[1], mask[2], mask[3]);
+        glGetBooleani_v(GL_COLOR_WRITEMASK, slot, mask.data());
+        glColorMaski(slot, GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+        glClearBufferfv(GL_COLOR, static_cast<GLint>(i), glm::value_ptr(info.colors[i].ops.clear));
+        glColorMaski(slot, mask[0], mask[1], mask[2], mask[3]);
     }
     if (clear_depth) {
         GLboolean mask = GL_FALSE;
@@ -141,6 +156,15 @@ void load_attachments(const RenderingInfo& info, bool default_framebuffer) {
     if (scissor) glEnablei(GL_SCISSOR_TEST, 0);
 }
 
+bool needs_gl_memory_barrier(ResourceUsage before, ResourceUsage after) noexcept {
+    const bool from_compute_write =
+        before == ResourceUsage::ComputeShaderWrite || before == ResourceUsage::ComputeShaderReadWrite;
+    const bool to_compute_access =
+        after == ResourceUsage::ComputeShaderRead || after == ResourceUsage::ComputeShaderWrite ||
+        after == ResourceUsage::ComputeShaderReadWrite || after == ResourceUsage::IndirectBuffer;
+    return from_compute_write || to_compute_access;
+}
+
 } // namespace
 
 void CommandBuffer::begin() {
@@ -148,14 +172,53 @@ void CommandBuffer::begin() {
     state_ = State::Recording;
 }
 
+void CommandBuffer::pipeline_barrier(const BarrierBatch& barriers) {
+    if (state_ != State::Recording) throw std::logic_error("Cannot record a barrier outside command recording");
+    if (rendering_) throw std::logic_error("Cannot record a pipeline barrier inside begin_rendering()/end_rendering()");
+    if (barriers.empty()) return;
+
+    GLbitfield gl_bits = 0;
+    for (const auto& img : barriers.images) {
+        if (needs_gl_memory_barrier(img.before, img.after)) {
+            gl_bits |= GL_SHADER_IMAGE_ACCESS_BARRIER_BIT | GL_TEXTURE_FETCH_BARRIER_BIT | GL_FRAMEBUFFER_BARRIER_BIT;
+        }
+    }
+    for (const auto& buf : barriers.buffers) {
+        if (needs_gl_memory_barrier(buf.before, buf.after)) {
+            gl_bits |= GL_SHADER_STORAGE_BARRIER_BIT | GL_BUFFER_UPDATE_BARRIER_BIT | GL_COMMAND_BARRIER_BIT;
+        }
+    }
+    if (gl_bits != 0) {
+        commands_.emplace_back([gl_bits](ReplayState&) { glMemoryBarrier(gl_bits); });
+    }
+}
+
 void CommandBuffer::begin_rendering(RenderingInfo info) {
-    if (!info.color && !info.depth) throw std::invalid_argument("Rendering requires an attachment");
-    if (!info.window_output) {
-        if (info.color) validate_attachment(device_, info, info.color->view.get(), ImageViewUsage::ColorAttachment);
-        if (info.depth) validate_attachment(device_, info, info.depth->view.get(), ImageViewUsage::DepthStencilAttachment);
-        if (info.color && info.depth &&
-            info.color->view->image().desc().samples != info.depth->view->image().desc().samples) {
-            throw std::invalid_argument("Rendering attachments must have matching sample counts");
+    if (info.colors.empty() && !info.depth) throw std::invalid_argument("Rendering requires an attachment");
+    if (info.colors.size() > kMaxColorAttachments) {
+        throw std::invalid_argument("Color attachment count exceeds kMaxColorAttachments");
+    }
+    if (info.window_output) {
+        if (info.colors.size() > 1) {
+            throw std::invalid_argument("Window output supports at most one color attachment");
+        }
+    } else {
+        std::optional<std::uint32_t> expected_samples;
+        for (const auto& color : info.colors) {
+            validate_attachment(device_, info, color.view.get(), ImageViewUsage::ColorAttachment);
+            const auto samples = color.view->image().desc().samples;
+            if (!expected_samples) {
+                expected_samples = samples;
+            } else if (*expected_samples != samples) {
+                throw std::invalid_argument("Rendering attachments must have matching sample counts");
+            }
+        }
+        if (info.depth) {
+            validate_attachment(device_, info, info.depth->view.get(), ImageViewUsage::DepthStencilAttachment);
+            const auto samples = info.depth->view->image().desc().samples;
+            if (expected_samples && *expected_samples != samples) {
+                throw std::invalid_argument("Rendering attachments must have matching sample counts");
+            }
         }
     }
     record_rendering(std::move(info), info.window_output);
@@ -164,15 +227,30 @@ void CommandBuffer::begin_rendering(RenderingInfo info) {
 void CommandBuffer::record_rendering(RenderingInfo info, bool default_framebuffer) {
     if (state_ != State::Recording || rendering_) throw std::logic_error("Cannot begin rendering at this point");
     validate_size(device_, info.width, info.height);
-    const RenderingEnd end{ default_framebuffer, info.color && info.color->ops.store == StoreOp::DontCare,
-                            info.depth && info.depth->ops.store == StoreOp::DontCare };
+    std::uint8_t discard_color_mask = 0;
+    for (std::size_t i = 0; i < info.colors.size(); ++i) {
+        if (info.colors[i].ops.store == StoreOp::DontCare) {
+            discard_color_mask |= static_cast<std::uint8_t>(1u << i);
+        }
+    }
+    const RenderingEnd end{
+        .default_framebuffer = default_framebuffer,
+        .discard_color_mask  = discard_color_mask,
+        .color_count         = static_cast<std::uint8_t>(info.colors.size()),
+        .discard_depth       = info.depth && info.depth->ops.store == StoreOp::DontCare,
+    };
     commands_.emplace_back([info = std::move(info), default_framebuffer](ReplayState& state) {
         if (!info.debug_name.empty()) state.debug_scope.emplace(info.debug_name.c_str());
         if (default_framebuffer) {
             FrameBuffer::unbind();
         } else {
-            state.framebuffer.set_rendering_attachments(info.color ? info.color->view.get() : nullptr,
-                                                        info.depth ? info.depth->view.get() : nullptr);
+            std::array<const rhi::ImageView*, kMaxColorAttachments> color_views{};
+            for (std::size_t i = 0; i < info.colors.size(); ++i) {
+                color_views[i] = info.colors[i].view.get();
+            }
+            state.framebuffer.set_rendering_attachments(
+                std::span<const rhi::ImageView* const>{ color_views.data(), info.colors.size() },
+                info.depth ? info.depth->view.get() : nullptr);
             if (!state.framebuffer.complete()) throw std::runtime_error("Rendering framebuffer is incomplete");
             state.framebuffer.bind();
         }
@@ -185,10 +263,10 @@ void CommandBuffer::record_rendering(RenderingInfo info, bool default_framebuffe
 void CommandBuffer::end_rendering() {
     require_rendering();
     commands_.emplace_back([end = *rendering_](ReplayState& state) {
-        discard_attachments(end.default_framebuffer, end.discard_color, end.discard_depth);
+        discard_attachments(end.default_framebuffer, end.discard_color_mask, end.color_count, end.discard_depth);
         if (!end.default_framebuffer) {
             FrameBuffer::unbind();
-            state.framebuffer.set_rendering_attachments(nullptr, nullptr);
+            state.framebuffer.set_rendering_attachments({}, nullptr);
         }
         state.debug_scope.reset();
     });
@@ -239,6 +317,9 @@ void CommandBuffer::bind_uniform_buffer(std::uint32_t binding, rhi::Buffer& buff
     auto& native = require_device_buffer(device_, buffer, BufferUsage::Uniform);
     const auto total = native.desc().size_bytes;
     if (offset_bytes >= total) throw std::invalid_argument("Uniform buffer offset exceeds the allocation");
+    if (offset_bytes % device_.limits().uniform_buffer_offset_alignment != 0) {
+        throw std::invalid_argument("Uniform buffer offset is misaligned");
+    }
     const auto range = size_bytes == 0 ? total - offset_bytes : size_bytes;
     if (range == 0 || offset_bytes + range > total) {
         throw std::invalid_argument("Uniform buffer range exceeds the allocation");
@@ -345,7 +426,7 @@ void CommandBuffer::replay(FrameBuffer& framebuffer) {
         for (const auto& command : commands_) command(state);
     } catch (...) {
         FrameBuffer::unbind();
-        framebuffer.set_rendering_attachments(nullptr, nullptr);
+        framebuffer.set_rendering_attachments({}, nullptr);
         Program::unuse();
         VertexArray::unbind();
         commands_.clear();

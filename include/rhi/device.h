@@ -1,6 +1,7 @@
 #pragma once
 
 #include "rhi/command_buffer.h"
+#include "rhi/fence.h"
 #include "rhi/image.h"
 #include "rhi/image_view.h"
 #include "rhi/pipeline.h"
@@ -20,6 +21,8 @@ struct DeviceLimits {
     std::uint32_t max_vertex_attributes = 0;
     std::uint32_t max_vertex_stride = 0;
     std::uint32_t max_vertex_attribute_offset = 0;
+    // Uniform buffer 绑定的 offset 必须是该值（2 的幂）的整数倍。
+    std::uint32_t uniform_buffer_offset_alignment = 0;
 };
 
 // A device and its current graphics context outlive all resources and renderers.
@@ -29,7 +32,13 @@ public:
     virtual const DeviceLimits& limits() const = 0;
     virtual std::unique_ptr<CommandBuffer> create_command_buffer() = 0;
     // Issues a finished command buffer. Return does not imply GPU completion.
-    virtual void submit(CommandBuffer& commands) = 0;
+    // 非空的 fence 会进入 pending 状态，GPU 完成这批工作后被 signal；
+    // 传入时它不能已处于 pending 状态。
+    virtual void submit(CommandBuffer& commands, Fence* signal = nullptr) = 0;
+
+    virtual std::unique_ptr<Fence> create_fence() = 0;
+    // 阻塞直到 fence 被 signal，然后将其恢复为非 pending 状态。
+    virtual void wait(Fence& fence) = 0;
 
     virtual std::shared_ptr<GraphicsPipeline> create_graphics_pipeline(const GraphicsPipelineDesc& desc) = 0;
 

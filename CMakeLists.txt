@@ -34,6 +34,7 @@ add_library(vulchovy STATIC
     src/rhi/log.cpp
     src/rhi/opengl/command_buffer.cpp
     src/rhi/opengl/device_buffer.cpp
+    src/rhi/opengl/fence.cpp
     src/rhi/opengl/frame_buffer.cpp
     src/rhi/opengl/image.cpp
     src/rhi/opengl/image_view.cpp
@@ -42,16 +43,23 @@ add_library(vulchovy STATIC
     src/rhi/opengl/pipeline_state.cpp
     src/rhi/opengl/sampler.cpp
     src/render/camera.cpp
+    src/render/frame/frame_manager.cpp
+    src/render/frame/uniform_arena.cpp
+    src/render/frame_graph/builder.cpp
+    src/render/frame_graph/compiler.cpp
+    src/render/frame_graph/frame_graph.cpp
+    src/render/frame_graph/resources.cpp
+    src/render/frame_graph/transient_pool.cpp
+    src/render/render_context.cpp
     src/render/render_target.cpp
     src/render/renderer.cpp
     src/render/resources/mesh_gpu.cpp
     src/render/resources/resource_manager.cpp
     src/render/resources/texture.cpp
-    src/render/pipeline/forward_pass.cpp
-    src/render/pipeline/pass.cpp
-    src/render/pipeline/pipeline.cpp
-    src/render/pipeline/shadow_pass.cpp
-    src/render/pipeline/sprite_pass.cpp
+    src/render/passes/forward_pass.cpp
+    src/render/passes/pass.cpp
+    src/render/passes/shadow_pass.cpp
+    src/render/passes/sprite_pass.cpp
 )
 add_library(vulchovy::render ALIAS vulchovy)
 target_compile_features(vulchovy PUBLIC cxx_std_23)

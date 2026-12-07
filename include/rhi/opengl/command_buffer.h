@@ -18,6 +18,7 @@ public:
     const rhi::Device& device() const noexcept { return device_; }
 
     void begin() override;
+    void pipeline_barrier(const BarrierBatch& barriers) override;
     void begin_rendering(RenderingInfo info) override;
     void end_rendering() override;
     void end() override;
@@ -49,9 +50,10 @@ private:
     };
 
     struct RenderingEnd {
-        bool default_framebuffer;
-        bool discard_color;
-        bool discard_depth;
+        bool default_framebuffer = false;
+        std::uint8_t discard_color_mask = 0; // bit i = color attachment i StoreOp::DontCare
+        std::uint8_t color_count = 0;
+        bool discard_depth = false;
     };
 
     void require_rendering() const;

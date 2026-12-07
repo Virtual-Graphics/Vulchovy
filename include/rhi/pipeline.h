@@ -1,5 +1,6 @@
 #pragma once
 
+#include "rhi/rendering_info.h"
 #include "rhi/sampler.h"
 #include "rhi/vertex_layout.h"
 
@@ -66,8 +67,9 @@ struct GraphicsPipelineDesc {
     FrontFace     front_face     = FrontFace::CCW;
     DepthState    depth;
     BlendState    blend;
-    PolygonOffset polygon_offset;
-    std::string   debug_name;
+    PolygonOffset     polygon_offset;
+    AttachmentFormats attachment_formats;
+    std::string       debug_name;
 };
 
 class GraphicsPipeline {

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "rhi/barrier.h"
 #include "rhi/buffer.h"
 #include "rhi/image_view.h"
 #include "rhi/pipeline.h"
@@ -19,6 +20,8 @@ public:
     CommandBuffer& operator=(const CommandBuffer&) = delete;
 
     virtual void begin() = 0;
+    // Must be called outside begin_rendering()/end_rendering() (Vulkan synchronization2 requirement).
+    virtual void pipeline_barrier(const BarrierBatch& barriers) = 0;
     virtual void begin_rendering(RenderingInfo info) = 0;
     virtual void end_rendering() = 0;
     virtual void end() = 0;
