@@ -14,13 +14,23 @@ namespace vulchovy::render {
 struct MainTargetData {
     fg::ImageHandle color;
     fg::ImageHandle depth;
-    std::uint32_t   width  = 0;
-    std::uint32_t   height = 0;
+    std::uint32_t   width         = 0;
+    std::uint32_t   height        = 0;
+    bool            is_backbuffer = false;
 };
 
 struct ShadowData {
     fg::ImageHandle shadow_map;
     glm::mat4       light_view_proj{ 1.0f };
+};
+
+struct GBufferData {
+    fg::ImageHandle position; // RGBA32Float: xyz = world pos, w = 1.0 geometry mask
+    fg::ImageHandle normal;   // RGBA16Float: xyz = world normal
+    fg::ImageHandle albedo;   // RGBA8UNorm:  rgb = sRGB albedo, a = ao
+    fg::ImageHandle material; // RGBA8UNorm:  r = metallic, g = roughness
+    fg::ImageHandle emissive; // RGBA16Float: rgb = linear HDR emissive
+    fg::ImageHandle depth;    // Scene depth buffer
 };
 
 // Convenience helpers to import render targets into a FrameGraph as MainTargetData.
@@ -43,7 +53,7 @@ inline MainTargetData import_render_attachments(
 inline MainTargetData import_backbuffer_target(fg::FrameGraph& graph, std::string_view name,
                                                std::uint32_t width, std::uint32_t height) {
     const auto bb = graph.import_backbuffer(name, width, height);
-    return MainTargetData{ .color = bb.color, .depth = bb.depth, .width = width, .height = height };
+    return MainTargetData{ .color = bb.color, .depth = bb.depth, .width = width, .height = height, .is_backbuffer = true };
 }
 
 } // namespace vulchovy::render

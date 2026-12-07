@@ -37,7 +37,7 @@ vec3 procedural_sky(vec3 dir) {
         float disc = smoothstep(0.9985, 0.9995, cos_theta);
         sky += u_sun_color.rgb * (halo + disc * 1.5);
     }
-    return sky;
+    return pow(max(sky, vec3(0.0)), vec3(2.2));
 }
 
 void main() {

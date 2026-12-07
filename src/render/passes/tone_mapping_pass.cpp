@@ -6,7 +6,7 @@ namespace vulchovy::render {
 namespace {
 
 struct alignas(16) ToneMappingUBO {
-    glm::vec4 params; // x = exposure, y = bloom_intensity, z = has_bloom
+    glm::vec4 params; // x = exposure, y = bloom_intensity, z = has_bloom, w = tonemap_enabled
 };
 
 constexpr std::uint32_t kUboBinding    = 0;
@@ -30,7 +30,8 @@ ToneMappingPass::ToneMappingPass(rhi::Device& device) {
 }
 
 void ToneMappingPass::add_to_graph(fg::FrameGraph& graph, fg::ImageHandle hdr_color, fg::ImageHandle bloom_chain,
-                                   fg::ImageHandle output_color, float exposure, float bloom_intensity) {
+                                   fg::ImageHandle output_color, float exposure, float bloom_intensity,
+                                   bool tonemap_enabled) {
     if (!hdr_color || !output_color) return;
 
     struct PassData {
@@ -47,7 +48,7 @@ void ToneMappingPass::add_to_graph(fg::FrameGraph& graph, fg::ImageHandle hdr_co
             }
             builder.write_color(0, output_color, { .load = rhi::LoadOp::DontCare });
         },
-        [this, exposure, bloom_intensity](const PassData& data, const fg::Resources& res, RenderContext& ctx) {
+        [this, exposure, bloom_intensity, tonemap_enabled](const PassData& data, const fg::Resources& res, RenderContext& ctx) {
             auto& cmd = ctx.commands();
             cmd.bind_pipeline(get_or_create_pipeline(ctx.device(), res.attachment_formats()));
             cmd.bind_sampled_image(kHdrColorSlot, res.sampled_view(data.hdr_color), *sampler_);
@@ -58,7 +59,7 @@ void ToneMappingPass::add_to_graph(fg::FrameGraph& graph, fg::ImageHandle hdr_co
                                        *sampler_);
             }
             ctx.push_uniform(kUboBinding, ToneMappingUBO{
-                { exposure, bloom_intensity, has_bloom ? 1.0f : 0.0f, 0.0f },
+                { exposure, bloom_intensity, has_bloom ? 1.0f : 0.0f, tonemap_enabled ? 1.0f : 0.0f },
             });
             cmd.draw(3);
         });

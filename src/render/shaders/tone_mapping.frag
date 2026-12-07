@@ -7,7 +7,7 @@ layout (binding = 0) uniform sampler2D u_hdr_color;
 layout (binding = 1) uniform sampler2D u_bloom_map;
 
 layout (std140, binding = 0) uniform ToneMappingUBO {
-    vec4 u_params; // x = exposure, y = bloom_intensity, z = has_bloom
+    vec4 u_params; // x = exposure, y = bloom_intensity, z = has_bloom, w = tonemap_enabled
 };
 
 vec3 aces_filmic(vec3 x) {
@@ -20,11 +20,16 @@ vec3 aces_filmic(vec3 x) {
 }
 
 void main() {
-    vec3 hdr = pow(max(texture(u_hdr_color, v_uv).rgb, vec3(0.0)), vec3(2.2));
-    if (u_params.z > 0.5) {
-        hdr += texture(u_bloom_map, v_uv).rgb * u_params.y;
+    vec3 hdr = max(texture(u_hdr_color, v_uv).rgb, vec3(0.0));
+    vec3 mapped;
+    if (u_params.w > 0.5) {
+        if (u_params.z > 0.5) {
+            hdr += texture(u_bloom_map, v_uv).rgb * u_params.y;
+        }
+        mapped = aces_filmic(hdr * u_params.x);
+    } else {
+        mapped = clamp(hdr, 0.0, 1.0);
     }
-    vec3 mapped = aces_filmic(hdr * u_params.x);
     vec3 gamma_corrected = pow(mapped, vec3(1.0 / 2.2));
     o_color = vec4(gamma_corrected, 1.0);
 }

@@ -14,7 +14,7 @@ if(NOT TARGET glm::glm)
 endif()
 add_subdirectory(third_party/glad)
 
-foreach(shader IN ITEMS blinn_phong.vert blinn_phong.frag shadow.vert shadow.frag sprite.vert sprite.frag pick_mesh.vert pick_mesh.frag pick_sprite.vert pick_sprite.frag debug_line.vert debug_line.frag skybox.vert skybox.frag fullscreen.vert bloom_prefilter.frag bloom_downsample.frag bloom_upsample.frag tone_mapping.frag)
+foreach(shader IN ITEMS blinn_phong.vert blinn_phong.frag gbuffer.vert gbuffer.frag deferred_lighting.frag shadow.vert shadow.frag sprite.vert sprite.frag pick_mesh.vert pick_mesh.frag pick_sprite.vert pick_sprite.frag debug_line.vert debug_line.frag skybox.vert skybox.frag fullscreen.vert bloom_prefilter.frag bloom_downsample.frag bloom_upsample.frag tone_mapping.frag)
     set(shader_path "${CMAKE_CURRENT_SOURCE_DIR}/src/render/shaders/${shader}")
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${shader_path}")
     string(MAKE_C_IDENTIFIER "${shader}" shader_identifier)
@@ -59,7 +59,9 @@ add_library(vulchovy STATIC
     src/render/resources/texture.cpp
     src/render/passes/bloom_pass.cpp
     src/render/passes/debug_pass.cpp
+    src/render/passes/deferred_lighting_pass.cpp
     src/render/passes/forward_pass.cpp
+    src/render/passes/gbuffer_pass.cpp
     src/render/passes/pass.cpp
     src/render/passes/pick_pass.cpp
     src/render/passes/shadow_pass.cpp

@@ -31,7 +31,7 @@ void run(GLFWwindow* window, bool smoke_test) {
         },
         .indices_ = { 0, 1, 2 },
     });
-    const auto material = renderer.create_material({ .diffuse_ = { 1.0f, 0.4f, 0.1f } });
+    const auto material = renderer.create_material({ .albedo_ = { 1.0f, 0.4f, 0.1f } });
     vulchovy::render::RenderData data;
     data.environment_.ambient_color_ = { 0.8f, 0.8f, 0.8f };
     data.environment_.clear_color_ = { 0.0f, 0.0f, 0.0f, 1.0f };

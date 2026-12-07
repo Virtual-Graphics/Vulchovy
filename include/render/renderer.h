@@ -5,7 +5,8 @@
 #include "render/frame_graph/transient_pool.h"
 #include "render/passes/bloom_pass.h"
 #include "render/passes/debug_pass.h"
-#include "render/passes/forward_pass.h"
+#include "render/passes/deferred_lighting_pass.h"
+#include "render/passes/gbuffer_pass.h"
 #include "render/passes/pick_pass.h"
 #include "render/passes/shadow_pass.h"
 #include "render/passes/skybox_pass.h"
@@ -83,16 +84,17 @@ private:
     void render(const RenderData& data, const RenderAttachments* attachments,
                 std::uint32_t width, std::uint32_t height, const RenderHooks& hooks);
 
-    rhi::Device&      device_;
-    ResourceManager   resources_;
-    ShadowPass        shadow_pass_;
-    ForwardPass       forward_pass_;
-    SkyboxPass        skybox_pass_;
-    SpritePass        sprite_pass_;
-    BloomPass         bloom_pass_;
-    ToneMappingPass   tone_mapping_pass_;
-    DebugPass         debug_pass_;
-    PickPass          pick_pass_;
+    rhi::Device&         device_;
+    ResourceManager      resources_;
+    ShadowPass           shadow_pass_;
+    GBufferPass          gbuffer_pass_;
+    DeferredLightingPass deferred_lighting_pass_;
+    SkyboxPass           skybox_pass_;
+    SpritePass           sprite_pass_;
+    BloomPass            bloom_pass_;
+    ToneMappingPass      tone_mapping_pass_;
+    DebugPass            debug_pass_;
+    PickPass             pick_pass_;
     fg::TransientPool transient_pool_;
     fg::FrameGraph    frame_graph_;
     fg::Blackboard    blackboard_;

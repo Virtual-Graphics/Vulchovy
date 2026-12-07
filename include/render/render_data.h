@@ -28,6 +28,13 @@ struct DirectionalLight {
     DirectionalLightShadow shadow_;
 };
 
+struct PointLight {
+    glm::vec3 position_{ 0.0f };
+    glm::vec3 color_{ 1.0f };
+    float     intensity_ = 1.0f;
+    float     range_     = 10.0f;
+};
+
 struct Environment {
     glm::vec3     ambient_color_{ 0.1f };
     glm::vec4     clear_color_{ 0.1f, 0.1f, 0.1f, 1.0f };
@@ -66,6 +73,7 @@ struct RenderData {
     CameraData   camera_;
     Environment  environment_;
     std::optional<DirectionalLight> directional_light_;
+    std::vector<PointLight> point_lights_;
     std::vector<MeshItem>   meshes_;
     std::vector<SpriteItem> sprites_;
 };

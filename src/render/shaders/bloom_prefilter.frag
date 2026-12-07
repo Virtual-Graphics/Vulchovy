@@ -30,7 +30,7 @@ void main() {
     float threshold = u_texel_size_and_params.z;
     float knee = max(u_texel_size_and_params.w, 1e-4);
 
-    vec3 color = pow(max(karis_sample(v_uv, texel), vec3(0.0)), vec3(2.2));
+    vec3 color = max(karis_sample(v_uv, texel), vec3(0.0));
     float br = max(color.r, max(color.g, color.b));
     float soft = clamp(br - threshold + knee, 0.0, 2.0 * knee);
     soft = (soft * soft) / (4.0 * knee + 1e-5);

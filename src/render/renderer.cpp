@@ -71,7 +71,8 @@ Renderer::Renderer(rhi::Device& device)
     : device_(device),
       resources_(device),
       shadow_pass_(device),
-      forward_pass_(device),
+      gbuffer_pass_(device),
+      deferred_lighting_pass_(device),
       skybox_pass_(device),
       sprite_pass_(device),
       bloom_pass_(device),
@@ -81,7 +82,7 @@ Renderer::Renderer(rhi::Device& device)
       transient_pool_(device),
       frame_graph_(transient_pool_),
       frames_(device) {
-    rhi::log::debug("Renderer: initialized (Frame Graph)");
+    rhi::log::debug("Renderer: initialized (Frame Graph, Deferred PBR)");
 }
 
 Renderer::~Renderer() { rhi::log::debug("Renderer: shutting down"); }
@@ -117,46 +118,52 @@ void Renderer::add_scene_passes(fg::FrameGraph& graph, fg::Blackboard& blackboar
     // Handle resolution & validation happens before recording; invalid handles leave the command buffer untouched.
     auto resolved = resolve_scene(resources_, data);
     const MainTargetData output_target = blackboard.get<MainTargetData>();
-    if (!data.environment_.hdr_enabled_ || !output_target.color ||
-        output_target.width == 0 || output_target.height == 0) {
-        shadow_pass_.add_to_graph(graph, blackboard, resolved);
-        forward_pass_.add_to_graph(graph, blackboard, resolved);
-        skybox_pass_.add_to_graph(graph, blackboard, resolved);
-        sprite_pass_.add_to_graph(graph, blackboard, resolved);
+    if (!output_target.color || output_target.width == 0 || output_target.height == 0) {
         return;
     }
 
+    const bool use_transient_depth = output_target.is_backbuffer || !output_target.depth;
     fg::ImageHandle hdr_color{};
+    fg::ImageHandle scene_depth = output_target.depth;
     struct Empty {};
-    graph.add_pass<Empty>("HDRSceneTarget",
+    graph.add_pass<Empty>("SceneTargets",
         [&](fg::Builder& builder, Empty&) {
             hdr_color = builder.create_image("HDRSceneColor", {
                 .format = rhi::ImageFormat::RGBA16Float,
                 .extent = { output_target.width, output_target.height, 1 },
             });
+            if (use_transient_depth) {
+                scene_depth = builder.create_image("SceneDepth", {
+                    .format = rhi::ImageFormat::D32Float,
+                    .extent = { output_target.width, output_target.height, 1 },
+                });
+            }
         },
         [](const Empty&, const fg::Resources&, RenderContext&) {});
 
     blackboard.set<MainTargetData>(MainTargetData{
         .color  = hdr_color,
-        .depth  = output_target.depth,
+        .depth  = scene_depth,
         .width  = output_target.width,
         .height = output_target.height,
     });
     shadow_pass_.add_to_graph(graph, blackboard, resolved);
-    forward_pass_.add_to_graph(graph, blackboard, resolved);
+    gbuffer_pass_.add_to_graph(graph, blackboard, resolved);
+    deferred_lighting_pass_.add_to_graph(graph, blackboard, resolved);
     skybox_pass_.add_to_graph(graph, blackboard, resolved);
     sprite_pass_.add_to_graph(graph, blackboard, resolved);
     blackboard.set<MainTargetData>(output_target);
 
     fg::ImageHandle bloom_chain{};
-    if (data.environment_.bloom_enabled_) {
+    const bool use_bloom = data.environment_.hdr_enabled_ && data.environment_.bloom_enabled_;
+    if (use_bloom) {
         bloom_chain = bloom_pass_.add_to_graph(graph, hdr_color, output_target.width, output_target.height,
                                                data.environment_.bloom_threshold_);
     }
     tone_mapping_pass_.add_to_graph(
         graph, hdr_color, bloom_chain, output_target.color, data.environment_.exposure_,
-        data.environment_.bloom_enabled_ ? data.environment_.bloom_intensity_ : 0.0f);
+        use_bloom ? data.environment_.bloom_intensity_ : 0.0f,
+        data.environment_.hdr_enabled_);
 }
 
 void Renderer::add_pick_passes(fg::FrameGraph& graph, fg::Blackboard& blackboard, const RenderData& data,

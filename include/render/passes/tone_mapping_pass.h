@@ -16,7 +16,8 @@ public:
                       const std::shared_ptr<const ResolvedScene>&) override {}
 
     void add_to_graph(fg::FrameGraph& graph, fg::ImageHandle hdr_color, fg::ImageHandle bloom_chain,
-                      fg::ImageHandle output_color, float exposure, float bloom_intensity);
+                      fg::ImageHandle output_color, float exposure, float bloom_intensity,
+                      bool tonemap_enabled = true);
 
 private:
     std::shared_ptr<rhi::Sampler> sampler_;

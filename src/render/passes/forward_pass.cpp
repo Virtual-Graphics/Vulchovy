@@ -113,8 +113,8 @@ void ForwardPass::add_to_graph(fg::FrameGraph& graph, fg::Blackboard& blackboard
                 ctx.push_uniform(kPerDrawBinding, PerDrawUBO{
                     m.world_transform,
                     glm::mat4(glm::transpose(glm::inverse(glm::mat3(m.world_transform)))),
-                    glm::vec4(m.material->diffuse_, 0.0f),
-                    glm::vec4(m.material->specular_, m.material->shininess_),
+                    glm::vec4(m.material->albedo_, 0.0f),
+                    glm::vec4(glm::vec3(1.0f - m.material->roughness_), std::max(2.0f, (1.0f - m.material->roughness_) * 64.0f)),
                 });
                 draw_mesh(cmd, *m.mesh);
             }
