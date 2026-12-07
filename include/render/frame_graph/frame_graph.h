@@ -1,128 +1,27 @@
 #pragma once
 
 #include "render/frame_graph/blackboard.h"
+#include "render/frame_graph/builder.h"
 #include "render/frame_graph/transient_pool.h"
 #include "render/render_context.h"
-#include "rhi/barrier.h"
-#include "rhi/buffer.h"
-#include "rhi/image.h"
-#include "rhi/image_view.h"
-#include "rhi/rendering_info.h"
 
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <type_traits>
 #include <utility>
+#include <vector>
 
 namespace vulchovy::render::fg {
 
-inline constexpr std::uint16_t kInvalidResourceIndex = 0xFFFFu;
-
-using rhi::kAllSubresources;
-using rhi::kFirstSubresource;
-using rhi::kRemainingArrayLayers;
-using rhi::kRemainingMipLevels;
-using rhi::subresource_layer;
-using rhi::subresource_mip;
-
-// ---------------------------------------------------------------------------
-// Strongly typed handles & descriptors
-// ---------------------------------------------------------------------------
-
-struct ResourceHandle {
-    std::uint16_t index      = kInvalidResourceIndex;
-    std::uint16_t generation = 0;
-
-    explicit constexpr operator bool() const noexcept { return index != kInvalidResourceIndex; }
-    constexpr bool operator==(const ResourceHandle&) const = default;
-};
-
-struct ImageHandle  : ResourceHandle {};
-struct BufferHandle : ResourceHandle {};
-
-struct BackbufferHandles {
-    ImageHandle color;
-    ImageHandle depth;
-};
-
-// Transient image descriptor. rhi::ImageUsage is inferred automatically from live passes
-// and OR'd with extra_usage.
-struct ImageDesc {
-    rhi::ImageDimension dimension       = rhi::ImageDimension::D2;
-    rhi::ImageFormat    format          = rhi::ImageFormat::RGBA8UNorm;
-    rhi::Extent3D       extent          = { 1, 1, 1 };
-    std::uint32_t       mip_levels      = 1;
-    std::uint32_t       array_layers    = 1;
-    std::uint32_t       samples         = 1;
-    bool                cube_compatible = false;
-    rhi::ImageUsage     extra_usage     = rhi::ImageUsage::None;
-};
-
-// Transient buffer descriptor. rhi::BufferUsage is inferred automatically from live passes
-// and OR'd with extra_usage.
-struct BufferDesc {
-    std::size_t       size_bytes  = 0;
-    rhi::BufferMemory memory      = rhi::BufferMemory::DeviceLocal;
-    rhi::BufferUsage  extra_usage = rhi::BufferUsage::None;
-};
-
+class Compiler;
 class FrameGraph;
 
-// ---------------------------------------------------------------------------
-// Setup Builders
-// ---------------------------------------------------------------------------
-
-class Builder {
-public:
-    ImageHandle  create_image(std::string_view name, const ImageDesc& desc);
-    BufferHandle create_buffer(std::string_view name, const BufferDesc& desc);
-
-    ImageHandle read(ImageHandle image, rhi::ResourceUsage usage,
-                     rhi::ImageSubresourceRange range = kAllSubresources);
-    ImageHandle write(ImageHandle image, rhi::ResourceUsage usage,
-                      rhi::ImageSubresourceRange range = kAllSubresources);
-
-    BufferHandle read(BufferHandle buffer, rhi::ResourceUsage usage);
-    BufferHandle write(BufferHandle buffer, rhi::ResourceUsage usage);
-
-    void set_side_effect(bool value = true);
-
-protected:
-    friend class FrameGraph;
-    Builder(FrameGraph& graph, std::uint32_t pass_index) noexcept
-        : graph_(graph), pass_index_(pass_index) {}
-
-    FrameGraph&   graph_;
-    std::uint32_t pass_index_ = 0;
-};
-
-// Graphics pass builder with declarative attachments (auto begin_rendering / end_rendering & StoreOp).
-class GraphicsBuilder : public Builder {
-public:
-    ImageHandle write_color(std::uint32_t slot, ImageHandle image,
-                            rhi::ColorAttachmentOps ops = {},
-                            rhi::ImageSubresourceRange range = kFirstSubresource);
-
-    ImageHandle write_depth(ImageHandle image,
-                            rhi::DepthAttachmentOps ops = {},
-                            rhi::ImageSubresourceRange range = kFirstSubresource);
-
-    ImageHandle read_depth(ImageHandle image,
-                           rhi::ImageSubresourceRange range = kFirstSubresource);
-
-private:
-    friend class FrameGraph;
-    using Builder::Builder;
-};
-
-// ---------------------------------------------------------------------------
-// Execute-time Resource Resolver
-// ---------------------------------------------------------------------------
-
+// Execute-time resource accessor scoped to the currently running pass.
 class Resources {
 public:
     rhi::Image&                   image(ImageHandle handle) const;
@@ -143,14 +42,97 @@ private:
     std::uint32_t     pass_index_ = 0;
 };
 
-// ---------------------------------------------------------------------------
-// FrameGraph
-// ---------------------------------------------------------------------------
+namespace detail {
+
+inline constexpr std::uint32_t kInvalidPass = std::numeric_limits<std::uint32_t>::max();
+
+enum class ResourceOrigin : std::uint8_t { Transient = 0, Imported, Backbuffer };
+
+struct PassCallback {
+    virtual ~PassCallback() = default;
+    virtual void invoke(const Resources& resources, RenderContext& ctx) = 0;
+};
+
+struct VirtualImage {
+    std::string                 name;
+    ImageDesc                   desc;
+    ResourceOrigin              origin         = ResourceOrigin::Transient;
+    rhi::ImageUsage             inferred_usage = rhi::ImageUsage::None;
+    rhi::ResourceUsage          initial_usage  = rhi::ResourceUsage::Undefined;
+    rhi::ResourceUsage          final_usage    = rhi::ResourceUsage::Undefined;
+    std::uint32_t               first_pass     = kInvalidPass;
+    std::uint32_t               last_pass      = kInvalidPass;
+    bool                        live           = false;
+    std::shared_ptr<rhi::Image> physical;
+};
+
+struct VirtualBuffer {
+    std::string                  name;
+    BufferDesc                   desc;
+    ResourceOrigin               origin         = ResourceOrigin::Transient;
+    rhi::BufferUsage             inferred_usage = rhi::BufferUsage::None;
+    rhi::ResourceUsage           initial_usage  = rhi::ResourceUsage::Undefined;
+    rhi::ResourceUsage           final_usage    = rhi::ResourceUsage::Undefined;
+    std::uint32_t                first_pass     = kInvalidPass;
+    std::uint32_t                last_pass      = kInvalidPass;
+    bool                         live           = false;
+    std::shared_ptr<rhi::Buffer> physical;
+};
+
+struct ImageAccess {
+    ImageHandle                handle;
+    rhi::ResourceUsage         usage    = rhi::ResourceUsage::Undefined;
+    rhi::ImageSubresourceRange range{};
+    bool                       is_write = false;
+};
+
+struct BufferAccess {
+    BufferHandle       handle;
+    rhi::ResourceUsage usage    = rhi::ResourceUsage::Undefined;
+    bool               is_write = false;
+};
+
+struct ColorAttachmentDecl {
+    std::uint32_t              slot = 0;
+    ImageHandle                handle;
+    rhi::ColorAttachmentOps    ops;
+    rhi::ImageSubresourceRange range{};
+};
+
+struct DepthAttachmentDecl {
+    ImageHandle                handle;
+    rhi::DepthAttachmentOps    ops;
+    rhi::ImageSubresourceRange range{};
+    bool                       read_only = false;
+};
+
+struct PassNode {
+    std::uint32_t                      id          = 0;
+    bool                               is_graphics = false;
+    std::string                        name;
+    std::unique_ptr<PassCallback>      callback;
+    bool                               side_effect = false;
+    bool                               live        = false;
+    std::uint32_t                      exec_order  = kInvalidPass;
+
+    std::vector<ImageAccess>           image_accesses;
+    std::vector<BufferAccess>          buffer_accesses;
+    std::vector<ColorAttachmentDecl>   color_attachments;
+    std::optional<DepthAttachmentDecl> depth_attachment;
+    std::vector<std::uint32_t>         dependencies;
+
+    std::vector<rhi::ImageBarrier>     pre_image_barriers;
+    std::vector<rhi::BufferBarrier>    pre_buffer_barriers;
+    rhi::RenderingInfo                 rendering_info;
+    rhi::AttachmentFormats             attachment_formats;
+};
+
+} // namespace detail
 
 class FrameGraph {
 public:
-    explicit FrameGraph(TransientPool& pool);
-    ~FrameGraph();
+    explicit FrameGraph(TransientPool& pool) noexcept : pool_(pool) {}
+    ~FrameGraph() = default;
 
     FrameGraph(const FrameGraph&)            = delete;
     FrameGraph& operator=(const FrameGraph&) = delete;
@@ -167,8 +149,6 @@ public:
                                rhi::ResourceUsage final_usage = rhi::ResourceUsage::Undefined);
 
     // ---------- Pass Registration ----------
-    // SetupFn:   void(GraphicsBuilder&, PassData&)  /  void(Builder&, PassData&)
-    // ExecuteFn: void(const PassData&, const Resources&, RenderContext&)
     template <typename PassData, typename SetupFn, typename ExecuteFn>
     const PassData& add_graphics_pass(std::string_view name, SetupFn&& setup, ExecuteFn&& execute) {
         return add_pass_impl<PassData, GraphicsBuilder>(true, name,
@@ -176,7 +156,6 @@ public:
                                                         std::forward<ExecuteFn>(execute));
     }
 
-    // Generic pass for Compute, Transfer/Readback, ImGui, or custom RHI recording.
     template <typename PassData, typename SetupFn, typename ExecuteFn>
     const PassData& add_pass(std::string_view name, SetupFn&& setup, ExecuteFn&& execute) {
         return add_pass_impl<PassData, Builder>(false, name,
@@ -191,68 +170,55 @@ public:
 
     // ---------- Introspection & Debugging ----------
     std::string dump_graphviz() const;
-    std::size_t pass_count() const noexcept;
-    std::size_t live_pass_count() const noexcept;
+    std::size_t pass_count() const noexcept { return passes_.size(); }
+    std::size_t live_pass_count() const noexcept { return compiled_passes_.size(); }
     bool        is_pass_live(std::string_view name) const noexcept;
 
 private:
     friend class Builder;
     friend class GraphicsBuilder;
     friend class Resources;
-    friend struct PassNode;
-
-    struct PassCallback {
-        virtual ~PassCallback() = default;
-        virtual void invoke(const Resources& resources, RenderContext& ctx) = 0;
-    };
+    friend class Compiler;
 
     template <typename PassData, typename ExecuteFn>
-    struct TypedPassCallback final : PassCallback {
-        explicit TypedPassCallback(ExecuteFn&& fn) : execute(std::forward<ExecuteFn>(fn)) {}
+    struct TypedCallback final : detail::PassCallback {
+        explicit TypedCallback(ExecuteFn&& fn) : execute(std::forward<ExecuteFn>(fn)) {}
         void invoke(const Resources& resources, RenderContext& ctx) override { execute(data, resources, ctx); }
 
         ExecuteFn execute;
         PassData  data{};
     };
 
-    struct Impl;
-
     template <typename PassData, typename BuilderT, typename SetupFn, typename ExecuteFn>
     const PassData& add_pass_impl(bool is_graphics, std::string_view name, SetupFn&& setup, ExecuteFn&& execute) {
-        auto callback = std::make_unique<TypedPassCallback<PassData, std::decay_t<ExecuteFn>>>(
-            std::forward<ExecuteFn>(execute));
-        PassData& data = callback->data;
+        auto cb        = std::make_unique<TypedCallback<PassData, std::decay_t<ExecuteFn>>>(std::forward<ExecuteFn>(execute));
+        PassData& data = cb->data;
 
-        const std::uint32_t pass_index = register_pass(is_graphics, name, std::move(callback));
+        const std::uint32_t pass_index = register_pass(is_graphics, name, std::move(cb));
         BuilderT builder(*this, pass_index);
         setup(builder, data);
         return data;
     }
 
-    std::uint32_t register_pass(bool is_graphics, std::string_view name, std::unique_ptr<PassCallback> callback);
+    std::uint32_t register_pass(bool is_graphics, std::string_view name,
+                                std::unique_ptr<detail::PassCallback> callback);
 
-    ImageHandle  create_image_internal(std::string_view name, const ImageDesc& desc);
-    BufferHandle create_buffer_internal(std::string_view name, const BufferDesc& desc);
-    ImageHandle  declare_image_access(std::uint32_t pass_index, ImageHandle image, rhi::ResourceUsage usage,
-                                      rhi::ImageSubresourceRange range, bool is_write_call);
-    BufferHandle declare_buffer_access(std::uint32_t pass_index, BufferHandle buffer, rhi::ResourceUsage usage,
-                                       bool is_write_call);
-    void         declare_color_attachment(std::uint32_t pass_index, std::uint32_t slot, ImageHandle image,
-                                          rhi::ColorAttachmentOps ops, rhi::ImageSubresourceRange range);
-    void         declare_depth_attachment(std::uint32_t pass_index, ImageHandle image,
-                                          rhi::DepthAttachmentOps ops, rhi::ImageSubresourceRange range,
-                                          bool read_only);
-    void         set_pass_side_effect(std::uint32_t pass_index, bool value);
+    detail::VirtualImage&       require_image(ImageHandle handle);
+    const detail::VirtualImage& require_image(ImageHandle handle) const;
+    detail::VirtualBuffer&      require_buffer(BufferHandle handle);
+    const detail::VirtualBuffer& require_buffer(BufferHandle handle) const;
+    rhi::ImageSubresourceRange  normalize_range(const detail::VirtualImage& img,
+                                                rhi::ImageSubresourceRange range) const;
 
-    std::shared_ptr<rhi::Image>     resolve_image(std::uint32_t pass_index, ImageHandle handle) const;
-    std::shared_ptr<rhi::ImageView> resolve_sampled_view(std::uint32_t pass_index, ImageHandle handle,
-                                                         std::optional<rhi::ImageSubresourceRange> range) const;
-    std::shared_ptr<rhi::ImageView> resolve_image_view(std::uint32_t pass_index, ImageHandle handle,
-                                                       const rhi::ImageViewDesc& desc) const;
-    std::shared_ptr<rhi::Buffer>    resolve_buffer(std::uint32_t pass_index, BufferHandle handle) const;
-    const rhi::AttachmentFormats&   resolve_attachment_formats(std::uint32_t pass_index) const noexcept;
-
-    std::unique_ptr<Impl> impl_;
+    TransientPool&                      pool_;
+    std::uint16_t                       generation_ = 1;
+    bool                                compiled_   = false;
+    std::vector<detail::VirtualImage>   images_;
+    std::vector<detail::VirtualBuffer>  buffers_;
+    std::vector<detail::PassNode>       passes_;
+    std::vector<std::uint32_t>          compiled_passes_;
+    std::vector<rhi::ImageBarrier>      epilogue_image_barriers_;
+    std::vector<rhi::BufferBarrier>     epilogue_buffer_barriers_;
 };
 
 } // namespace vulchovy::render::fg
