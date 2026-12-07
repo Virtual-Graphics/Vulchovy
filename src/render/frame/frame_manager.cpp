@@ -66,6 +66,13 @@ void FrameManager::abort_frame() {
     retire_unsubmitted(frame);
 }
 
+void FrameManager::wait_idle() {
+    if (in_frame_) throw std::logic_error("Cannot wait_idle() while recording a frame");
+    for (auto& frame : frames_) {
+        device_.wait(*frame.fence_);
+    }
+}
+
 Frame& FrameManager::current_frame() {
     if (!in_frame_) throw std::logic_error("No frame is being recorded");
     return frames_[frame_index_ % frames_.size()];

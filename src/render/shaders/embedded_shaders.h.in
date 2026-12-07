@@ -9,5 +9,9 @@ inline constexpr char shadow_vert[] = R"vulcal_glsl(@SHADOW_VERT@)vulcal_glsl";
 inline constexpr char shadow_frag[] = R"vulcal_glsl(@SHADOW_FRAG@)vulcal_glsl";
 inline constexpr char sprite_vert[] = R"vulcal_glsl(@SPRITE_VERT@)vulcal_glsl";
 inline constexpr char sprite_frag[] = R"vulcal_glsl(@SPRITE_FRAG@)vulcal_glsl";
+inline constexpr char pick_mesh_vert[] = R"vulcal_glsl(@PICK_MESH_VERT@)vulcal_glsl";
+inline constexpr char pick_mesh_frag[] = R"vulcal_glsl(@PICK_MESH_FRAG@)vulcal_glsl";
+inline constexpr char pick_sprite_vert[] = R"vulcal_glsl(@PICK_SPRITE_VERT@)vulcal_glsl";
+inline constexpr char pick_sprite_frag[] = R"vulcal_glsl(@PICK_SPRITE_FRAG@)vulcal_glsl";
 
 } // namespace vulchovy::render::shaders

@@ -23,6 +23,7 @@ struct MeshDraw {
     const MeshGPU*  mesh;
     const Material* material;
     glm::mat4       world_transform;
+    std::uint32_t   entity_id = 0;
 };
 
 // Resolved sprite draw: texture pointer (null = pass white fallback) + display params.
@@ -34,6 +35,7 @@ struct SpriteDraw {
     glm::vec2      flip; // {flip_x ? 1 : 0, flip_y ? 1 : 0}
     std::int32_t   sorting_order;
     glm::mat4      world_transform;
+    std::uint32_t  entity_id = 0;
 };
 
 // Per-invocation resolved scene snapshot shared by all passes in one add_scene_passes() call.

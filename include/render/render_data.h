@@ -38,6 +38,7 @@ struct MeshItem {
     MeshHandle     mesh_;
     MaterialHandle material_;
     glm::mat4      world_transform_{ 1.0f };
+    std::uint32_t  entity_id_ = 0;
 };
 
 // A single sprite draw: texture + display parameters + sort order.
@@ -50,6 +51,7 @@ struct SpriteItem {
     bool           flip_y_         = false;
     std::int32_t   sorting_order_  = 0;
     glm::mat4      world_transform_{ 1.0f };
+    std::uint32_t  entity_id_      = 0;
 };
 
 // All inputs for rendering one frame.

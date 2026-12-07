@@ -12,6 +12,16 @@
 
 namespace vulchovy::rhi {
 
+struct ImageBufferCopyRegion {
+    std::uint32_t mip_level = 0;
+    std::uint32_t array_layer = 0;
+    std::int32_t  x = 0;
+    std::int32_t  y = 0;
+    std::uint32_t width = 1;
+    std::uint32_t height = 1;
+    std::size_t   buffer_offset_bytes = 0;
+};
+
 // One-shot recording. Begin/end rendering pairs can be recorded in a single buffer.
 class CommandBuffer {
 public:
@@ -22,6 +32,8 @@ public:
     virtual void begin() = 0;
     // Must be called outside begin_rendering()/end_rendering() (Vulkan synchronization2 requirement).
     virtual void pipeline_barrier(const BarrierBatch& barriers) = 0;
+    // Must be called outside begin_rendering()/end_rendering().
+    virtual void copy_image_to_buffer(const Image& src, Buffer& dst, const ImageBufferCopyRegion& region) = 0;
     virtual void begin_rendering(RenderingInfo info) = 0;
     virtual void end_rendering() = 0;
     virtual void end() = 0;

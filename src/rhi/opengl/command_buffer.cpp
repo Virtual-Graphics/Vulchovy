@@ -4,6 +4,7 @@
 #include "rhi/opengl/debug.h"
 #include "rhi/opengl/device_buffer.h"
 #include "rhi/opengl/frame_buffer.h"
+#include "rhi/opengl/image.h"
 #include "rhi/opengl/image_view.h"
 #include "rhi/opengl/pipeline.h"
 #include "rhi/opengl/sampler.h"
@@ -13,6 +14,7 @@
 #include <array>
 #include <limits>
 #include <stdexcept>
+#include <variant>
 
 namespace vulchovy::rhi::gl {
 
@@ -151,7 +153,18 @@ void load_attachments(const RenderingInfo& info, bool default_framebuffer) {
         std::array<GLboolean, 4> mask{};
         glGetBooleani_v(GL_COLOR_WRITEMASK, slot, mask.data());
         glColorMaski(slot, GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
-        glClearBufferfv(GL_COLOR, static_cast<GLint>(i), glm::value_ptr(info.colors[i].ops.clear));
+        const auto& clear_val = info.colors[i].ops.clear.value;
+        const bool uint_target = !default_framebuffer && info.colors[i].view &&
+                                 is_uint_format(info.colors[i].view->image().desc().format);
+        if (uint_target) {
+            const glm::uvec4 uval = std::visit([](const auto& v) { return glm::uvec4(v); }, clear_val);
+            glClearBufferuiv(GL_COLOR, static_cast<GLint>(i), glm::value_ptr(uval));
+        } else if (std::holds_alternative<glm::ivec4>(clear_val)) {
+            glClearBufferiv(GL_COLOR, static_cast<GLint>(i), glm::value_ptr(std::get<glm::ivec4>(clear_val)));
+        } else {
+            const glm::vec4 fval = std::visit([](const auto& v) { return glm::vec4(v); }, clear_val);
+            glClearBufferfv(GL_COLOR, static_cast<GLint>(i), glm::value_ptr(fval));
+        }
         glColorMaski(slot, mask[0], mask[1], mask[2], mask[3]);
     }
     if (clear_depth) {
@@ -199,6 +212,60 @@ void CommandBuffer::pipeline_barrier(const BarrierBatch& barriers) {
     if (gl_bits != 0) {
         commands_.emplace_back([gl_bits](ReplayState&) { glMemoryBarrier(gl_bits); });
     }
+}
+
+void CommandBuffer::copy_image_to_buffer(const rhi::Image& src, rhi::Buffer& dst,
+                                         const ImageBufferCopyRegion& region) {
+    if (state_ != State::Recording) throw std::logic_error("Cannot copy outside command recording");
+    if (rendering_) throw std::logic_error("Cannot copy inside begin_rendering()/end_rendering()");
+    if (&src.device() != &device_ || !has_usage(src.desc().usage, ImageUsage::TransferSource)) {
+        throw std::invalid_argument("Source image must belong to the device and have TransferSource usage");
+    }
+    const auto& src_img = require_opengl_image(src);
+    auto& dst_buf = require_device_buffer(device_, dst, BufferUsage::TransferDst);
+
+    const auto& img_desc = src_img.desc();
+    if (is_depth_format(img_desc.format)) {
+        throw std::invalid_argument("copy_image_to_buffer supports color images only");
+    }
+    if (region.mip_level >= img_desc.mip_levels || region.array_layer >= img_desc.array_layers) {
+        throw std::invalid_argument("Image copy subresource out of range");
+    }
+    if (region.width == 0 || region.height == 0 || region.x < 0 || region.y < 0) {
+        throw std::invalid_argument("Image copy region must be non-empty and non-negative");
+    }
+    const auto mip_w = std::max(1u, img_desc.extent.width >> region.mip_level);
+    const auto mip_h = std::max(1u, img_desc.extent.height >> region.mip_level);
+    if (static_cast<std::uint32_t>(region.x) + region.width > mip_w ||
+        static_cast<std::uint32_t>(region.y) + region.height > mip_h) {
+        throw std::invalid_argument("Image copy region exceeds mip bounds");
+    }
+    const auto fmt = image_format_info(img_desc.format);
+    const auto required_bytes = static_cast<std::size_t>(region.width) * region.height * fmt.bytes_per_pixel;
+    if (region.buffer_offset_bytes > dst_buf.desc().size_bytes ||
+        required_bytes > dst_buf.desc().size_bytes - region.buffer_offset_bytes) {
+        throw std::invalid_argument("Image copy exceeds destination buffer size");
+    }
+
+    commands_.emplace_back([&src_img, &dst_buf, region, fmt](ReplayState&) {
+        GLint prev_pack_alignment = 4;
+        GLint prev_pack_row_length = 0;
+        glGetIntegerv(GL_PACK_ALIGNMENT, &prev_pack_alignment);
+        glGetIntegerv(GL_PACK_ROW_LENGTH, &prev_pack_row_length);
+        glPixelStorei(GL_PACK_ALIGNMENT, 1);
+        glPixelStorei(GL_PACK_ROW_LENGTH, 0);
+        glBindBuffer(GL_PIXEL_PACK_BUFFER, dst_buf.native_buffer());
+        glGetTextureSubImage(src_img.native_texture(),
+                             static_cast<GLint>(region.mip_level),
+                             region.x, region.y, static_cast<GLint>(region.array_layer),
+                             static_cast<GLsizei>(region.width), static_cast<GLsizei>(region.height), 1,
+                             fmt.pixel_format, fmt.pixel_type,
+                             static_cast<GLsizei>(dst_buf.desc().size_bytes - region.buffer_offset_bytes),
+                             reinterpret_cast<void*>(region.buffer_offset_bytes));
+        glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
+        glPixelStorei(GL_PACK_ALIGNMENT, prev_pack_alignment);
+        glPixelStorei(GL_PACK_ROW_LENGTH, prev_pack_row_length);
+    });
 }
 
 void CommandBuffer::begin_rendering(RenderingInfo info) {

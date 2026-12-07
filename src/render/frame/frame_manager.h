@@ -23,6 +23,7 @@ public:
     Frame& begin_frame();
     void end_frame();
     void abort_frame();
+    void wait_idle();
 
     bool   in_frame() const noexcept { return in_frame_; }
     Frame& current_frame();

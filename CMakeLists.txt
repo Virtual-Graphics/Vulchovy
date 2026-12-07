@@ -14,7 +14,7 @@ if(NOT TARGET glm::glm)
 endif()
 add_subdirectory(third_party/glad)
 
-foreach(shader IN ITEMS blinn_phong.vert blinn_phong.frag shadow.vert shadow.frag sprite.vert sprite.frag)
+foreach(shader IN ITEMS blinn_phong.vert blinn_phong.frag shadow.vert shadow.frag sprite.vert sprite.frag pick_mesh.vert pick_mesh.frag pick_sprite.vert pick_sprite.frag)
     set(shader_path "${CMAKE_CURRENT_SOURCE_DIR}/src/render/shaders/${shader}")
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${shader_path}")
     string(MAKE_C_IDENTIFIER "${shader}" shader_identifier)
@@ -58,6 +58,7 @@ add_library(vulchovy STATIC
     src/render/resources/texture.cpp
     src/render/passes/forward_pass.cpp
     src/render/passes/pass.cpp
+    src/render/passes/pick_pass.cpp
     src/render/passes/shadow_pass.cpp
     src/render/passes/sprite_pass.cpp
 )

@@ -20,12 +20,17 @@ enum class ImageFormat {
     R32Float,
     RG32Float,
     RGBA32Float,
+    R32UInt,
     D24UNormS8UInt,
     D32Float,
 };
 
 constexpr bool is_depth_format(ImageFormat format) noexcept {
     return format == ImageFormat::D24UNormS8UInt || format == ImageFormat::D32Float;
+}
+
+constexpr bool is_uint_format(ImageFormat format) noexcept {
+    return format == ImageFormat::R32UInt;
 }
 
 constexpr bool has_stencil_format(ImageFormat format) noexcept {

@@ -2,6 +2,7 @@
 
 #include "render/frame/frame_manager.h"
 #include "render/passes/forward_pass.h"
+#include "render/passes/pick_pass.h"
 #include "render/passes/shadow_pass.h"
 #include "render/passes/sprite_pass.h"
 #include "render/render_context.h"
@@ -30,7 +31,12 @@ std::shared_ptr<const ResolvedScene> resolve_scene(const ResourceManager& resour
                             m.mesh_.value_, m.material_.value_);
             throw std::invalid_argument("Render item references an invalid resource");
         }
-        resolved->meshes.push_back({ mesh, mat, m.world_transform_ });
+        resolved->meshes.push_back({ 
+            mesh, 
+            mat, 
+            m.world_transform_, 
+            m.entity_id_ 
+        });
     }
 
     resolved->sprites.reserve(data.sprites_.size());
@@ -49,6 +55,7 @@ std::shared_ptr<const ResolvedScene> resolve_scene(const ResourceManager& resour
             { s.flip_x_ ? 1.0f : 0.0f, s.flip_y_ ? 1.0f : 0.0f },
             s.sorting_order_,
             s.world_transform_,
+            s.entity_id_,
         });
     }
 
@@ -81,6 +88,9 @@ struct Renderer::Impl final {
                           std::uint32_t width, std::uint32_t height, const RenderHooks& hooks);
     void           execute_graph(const std::function<void(fg::FrameGraph&, fg::Blackboard&)>& build_fn);
     void           add_scene_passes(fg::FrameGraph& graph, fg::Blackboard& blackboard, const RenderData& data);
+    void           add_pick_passes(fg::FrameGraph& graph, fg::Blackboard& blackboard, const RenderData& data,
+                                   const PickRequest& request);
+    std::uint32_t  wait_and_read_pick_id();
 
 private:
     rhi::Device&      device_;
@@ -88,6 +98,7 @@ private:
     ShadowPass        shadow_pass_;
     ForwardPass       forward_pass_;
     SpritePass        sprite_pass_;
+    PickPass          pick_pass_;
     fg::TransientPool transient_pool_;
     fg::FrameGraph    frame_graph_;
     fg::Blackboard    blackboard_;
@@ -102,6 +113,7 @@ Renderer::Impl::Impl(rhi::Device& device)
       shadow_pass_(device),
       forward_pass_(device),
       sprite_pass_(device),
+      pick_pass_(device),
       transient_pool_(device),
       frame_graph_(transient_pool_),
       frames_(device) {
@@ -143,6 +155,17 @@ void Renderer::Impl::add_scene_passes(fg::FrameGraph& graph, fg::Blackboard& bla
     shadow_pass_.add_to_graph(graph, blackboard, resolved);
     forward_pass_.add_to_graph(graph, blackboard, resolved);
     sprite_pass_.add_to_graph(graph, blackboard, resolved);
+}
+
+void Renderer::Impl::add_pick_passes(fg::FrameGraph& graph, fg::Blackboard& blackboard, const RenderData& data,
+                                     const PickRequest& request) {
+    auto resolved = resolve_scene(resources_, data);
+    pick_pass_.add_to_graph(graph, blackboard, resolved, request);
+}
+
+std::uint32_t Renderer::Impl::wait_and_read_pick_id() {
+    frames_.wait_idle();
+    return pick_pass_.read_result();
 }
 
 void Renderer::Impl::execute_graph(const std::function<void(fg::FrameGraph&, fg::Blackboard&)>& build_fn) {
@@ -216,6 +239,15 @@ void Renderer::execute_graph(const std::function<void(fg::FrameGraph&, fg::Black
 
 void Renderer::add_scene_passes(fg::FrameGraph& graph, fg::Blackboard& blackboard, const RenderData& data) {
     impl_->add_scene_passes(graph, blackboard, data);
+}
+
+void Renderer::add_pick_passes(fg::FrameGraph& graph, fg::Blackboard& blackboard, const RenderData& data,
+                               const PickRequest& request) {
+    impl_->add_pick_passes(graph, blackboard, data, request);
+}
+
+std::uint32_t Renderer::wait_and_read_pick_id() {
+    return impl_->wait_and_read_pick_id();
 }
 
 } // namespace vulchovy::render

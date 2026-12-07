@@ -8,6 +8,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <variant>
 #include <vector>
 
 namespace vulchovy::rhi {
@@ -17,14 +18,24 @@ inline constexpr std::uint32_t kMaxColorAttachments = 8;
 enum class LoadOp { Load, Clear, DontCare };
 enum class StoreOp { Store, DontCare };
 
+struct ColorClearValue {
+    std::variant<glm::vec4, glm::uvec4, glm::ivec4> value{ glm::vec4(0.0f) };
+
+    ColorClearValue() = default;
+    ColorClearValue(const glm::vec4& v) : value(v) {}
+    ColorClearValue(const glm::uvec4& v) : value(v) {}
+    ColorClearValue(const glm::ivec4& v) : value(v) {}
+    ColorClearValue(float r, float g, float b, float a) : value(glm::vec4(r, g, b, a)) {}
+};
+
 template<class ClearValue>
 struct AttachmentOps {
     LoadOp     load  = LoadOp::Load;
     StoreOp    store = StoreOp::Store;
-    ClearValue clear = ClearValue(0);
+    ClearValue clear{};
 };
 
-using ColorAttachmentOps = AttachmentOps<glm::vec4>;
+using ColorAttachmentOps = AttachmentOps<ColorClearValue>;
 using DepthAttachmentOps = AttachmentOps<float>;
 
 template<class Ops>

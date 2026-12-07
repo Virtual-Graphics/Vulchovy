@@ -32,6 +32,8 @@ ImageFormatInfo image_format_info(ImageFormat format) {
         return { GL_RG32F, GL_RG, GL_FLOAT, 8 };
     case ImageFormat::RGBA32Float:
         return { GL_RGBA32F, GL_RGBA, GL_FLOAT, 16 };
+    case ImageFormat::R32UInt:
+        return { GL_R32UI, GL_RED_INTEGER, GL_UNSIGNED_INT, 4 };
     case ImageFormat::D24UNormS8UInt:
         return { GL_DEPTH24_STENCIL8, GL_DEPTH_STENCIL, GL_UNSIGNED_INT_24_8, 4, true, true };
     case ImageFormat::D32Float:

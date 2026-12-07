@@ -18,7 +18,10 @@ DeviceBuffer::DeviceBuffer(const rhi::Device& device, const BufferDesc& desc) : 
     if (!valid()) throw std::runtime_error("Could not create OpenGL buffer");
 
     if (desc.memory == BufferMemory::HostVisible) {
-        constexpr GLbitfield flags = GL_MAP_WRITE_BIT | GL_MAP_PERSISTENT_BIT | GL_MAP_COHERENT_BIT;
+        GLbitfield flags = GL_MAP_WRITE_BIT | GL_MAP_PERSISTENT_BIT | GL_MAP_COHERENT_BIT;
+        if (has_usage(desc.usage, BufferUsage::TransferDst)) {
+            flags |= GL_MAP_READ_BIT;
+        }
         glNamedBufferStorage(id(), static_cast<GLsizeiptr>(desc.size_bytes), nullptr, flags);
         auto* pointer = glMapNamedBufferRange(id(), 0, static_cast<GLsizeiptr>(desc.size_bytes), flags);
         if (!pointer) throw std::runtime_error("Could not map OpenGL buffer storage");

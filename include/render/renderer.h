@@ -24,6 +24,11 @@ struct RenderHooks {
     std::function<void(fg::FrameGraph&, fg::Blackboard&)> after_scene;
 };
 
+struct PickRequest {
+    std::uint32_t x = 0;
+    std::uint32_t y = 0;
+};
+
 class Renderer {
 public:
     explicit Renderer(rhi::Device& device);
@@ -56,6 +61,12 @@ public:
     // Adds the built-in scene passes (Shadow -> Forward -> Sprite) to an external FrameGraph.
     // Expects fg::MainTargetData to be registered on blackboard.
     void add_scene_passes(fg::FrameGraph& graph, fg::Blackboard& blackboard, const RenderData& data);
+
+    // Adds PickPass + PickReadbackPass to an external FrameGraph using MainTargetData on blackboard.
+    void add_pick_passes(fg::FrameGraph& graph, fg::Blackboard& blackboard, const RenderData& data,
+                         const PickRequest& request);
+    // Waits for submitted GPU work and returns the entity ID (0 = background) from the last pick pass.
+    std::uint32_t wait_and_read_pick_id();
 
 private:
     struct Impl;
