@@ -1,7 +1,6 @@
 #pragma once
 
-#include "render/frame_graph/linear_arena.h"
-
+#include <any>
 #include <atomic>
 #include <cstddef>
 #include <stdexcept>
@@ -23,7 +22,7 @@ std::size_t blackboard_type_id() noexcept {
 }
 } // namespace detail
 
-// Per-frame strongly typed O(1) blackboard backed by LinearArena.
+// Per-frame strongly typed O(1) blackboard for sharing handles and metadata across passes.
 class Blackboard {
 public:
     Blackboard() = default;
@@ -33,22 +32,18 @@ public:
     template <typename T, typename... Args>
     T& add(Args&&... args) {
         const auto id = detail::blackboard_type_id<T>();
-        if (id >= entries_.size()) entries_.resize(id + 1, nullptr);
-        if (entries_[id] != nullptr) {
+        if (id >= entries_.size()) entries_.resize(id + 1);
+        if (entries_[id].has_value()) {
             throw std::logic_error("Blackboard entry of this type already exists");
         }
-        T* ptr       = arena_.create<T>(std::forward<Args>(args)...);
-        entries_[id] = ptr;
-        return *ptr;
+        return entries_[id].template emplace<T>(std::forward<Args>(args)...);
     }
 
     template <typename T, typename... Args>
     T& set(Args&&... args) {
         const auto id = detail::blackboard_type_id<T>();
-        if (id >= entries_.size()) entries_.resize(id + 1, nullptr);
-        T* ptr       = arena_.create<T>(std::forward<Args>(args)...);
-        entries_[id] = ptr;
-        return *ptr;
+        if (id >= entries_.size()) entries_.resize(id + 1);
+        return entries_[id].template emplace<T>(std::forward<Args>(args)...);
     }
 
     template <typename T>
@@ -68,13 +63,13 @@ public:
     template <typename T>
     T* try_get() noexcept {
         const auto id = detail::blackboard_type_id<T>();
-        return id < entries_.size() ? static_cast<T*>(entries_[id]) : nullptr;
+        return (id < entries_.size() && entries_[id].has_value()) ? std::any_cast<T>(&entries_[id]) : nullptr;
     }
 
     template <typename T>
     const T* try_get() const noexcept {
         const auto id = detail::blackboard_type_id<T>();
-        return id < entries_.size() ? static_cast<const T*>(entries_[id]) : nullptr;
+        return (id < entries_.size() && entries_[id].has_value()) ? std::any_cast<const T>(&entries_[id]) : nullptr;
     }
 
     template <typename T>
@@ -82,14 +77,10 @@ public:
         return try_get<T>() != nullptr;
     }
 
-    void clear() noexcept {
-        entries_.clear();
-        arena_.reset();
-    }
+    void clear() noexcept { entries_.clear(); }
 
 private:
-    LinearArena        arena_{ 16u * 1024u };
-    std::vector<void*> entries_;
+    std::vector<std::any> entries_;
 };
 
 } // namespace vulchovy::render::fg

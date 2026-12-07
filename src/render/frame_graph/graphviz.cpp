@@ -32,16 +32,6 @@ const char* resource_usage_name(rhi::ResourceUsage usage) noexcept {
     return "Unknown";
 }
 
-const char* pass_type_name(PassType type) noexcept {
-    switch (type) {
-    case PassType::Graphics: return "Graphics";
-    case PassType::Compute:  return "Compute";
-    case PassType::Transfer: return "Transfer";
-    case PassType::Custom:   return "Custom";
-    }
-    return "Pass";
-}
-
 const char* origin_name(ResourceOrigin origin) noexcept {
     switch (origin) {
     case ResourceOrigin::Transient:  return "Transient";
@@ -76,7 +66,7 @@ std::string FrameGraph::dump_graphviz() const {
         if (!pass.live) oss << ",dashed";
         oss << "\", fillcolor=\"" << (pass.live ? "#D9EDF7" : "#EEEEEE") << "\"";
         oss << ", color=\"" << (pass.live ? "#31708F" : "#999999") << "\"";
-        oss << ", label=\"" << escape_dot(pass.name) << "\\n[" << pass_type_name(pass.type);
+        oss << ", label=\"" << escape_dot(pass.name) << "\\n[" << (pass.is_graphics ? "Graphics" : "Pass");
         if (pass.live && pass.exec_order != kInvalidPass) {
             oss << " #" << pass.exec_order;
         } else {
@@ -106,7 +96,6 @@ std::string FrameGraph::dump_graphviz() const {
             oss << "\\nlife=[" << img.first_pass << ".." << img.last_pass << "]";
         }
         if (img.aliased_in_frame) oss << " ALIASED";
-        if (img.export_target) oss << " EXPORTED";
         oss << "\"];\n";
     }
 

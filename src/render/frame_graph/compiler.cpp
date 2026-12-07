@@ -173,8 +173,7 @@ void FrameGraph::Impl::cull_dead_passes(const std::vector<std::uint32_t>& topo_o
         bool writes_external = false;
         for (const auto& acc : pass.image_accesses) {
             if (!acc.is_write) continue;
-            const auto& v = images[acc.handle.index];
-            if (v.origin != ResourceOrigin::Transient || v.export_target != nullptr) {
+            if (images[acc.handle.index].origin != ResourceOrigin::Transient) {
                 writes_external = true;
                 break;
             }
@@ -264,12 +263,8 @@ void FrameGraph::Impl::allocate_transients() {
         }
 
         // Release transient resources whose lifetime ends at this pass (enabling intra-frame aliasing).
-        // Exported transient images are detached from the pool so ownership moves to export_target.
         for (const std::uint16_t img_idx : pass.release_images) {
-            auto& v = images[img_idx];
-            if (v.export_target == nullptr) {
-                pool.release_image(v.physical_image);
-            }
+            pool.release_image(images[img_idx].physical_image);
         }
         for (const std::uint16_t buf_idx : pass.release_buffers) {
             pool.release_buffer(buffers[buf_idx].physical_buffer);
@@ -335,7 +330,7 @@ void FrameGraph::Impl::build_graphics_rendering_info(PassNode& pass, std::uint32
         formats.color_formats[i] = v.desc.format;
 
         auto ops = decl.ops;
-        if (v.origin == ResourceOrigin::Transient && v.export_target == nullptr && v.last_pass == exec_idx) {
+        if (v.origin == ResourceOrigin::Transient && v.last_pass == exec_idx) {
             ops.store = rhi::StoreOp::DontCare;
         }
 
@@ -361,8 +356,7 @@ void FrameGraph::Impl::build_graphics_rendering_info(PassNode& pass, std::uint32
         formats.depth_format = v.desc.format;
 
         auto ops = decl.ops;
-        const bool dead_transient =
-            v.origin == ResourceOrigin::Transient && v.export_target == nullptr && v.last_pass == exec_idx;
+        const bool dead_transient = v.origin == ResourceOrigin::Transient && v.last_pass == exec_idx;
         if (decl.read_only) {
             ops.load  = rhi::LoadOp::Load;
             ops.store = dead_transient ? rhi::StoreOp::DontCare : rhi::StoreOp::Store;
@@ -508,16 +502,16 @@ void FrameGraph::Impl::synthesize_barriers_and_rendering() {
         }
 
         // 5c. Graphics RenderingInfo, AttachmentFormats & StoreOp optimization
-        if (pass.type == PassType::Graphics) {
+        if (pass.is_graphics) {
             build_graphics_rendering_info(pass, exec_idx);
         }
     }
 
-    // 5d. Epilogue barriers for Imported & Exported resources with final_usage
+    // 5d. Epilogue barriers for Imported resources with final_usage
     for (std::uint16_t i = 0; i < images.size(); ++i) {
         const auto& v = images[i];
         if (!v.live || !v.physical_image || v.final_usage == rhi::ResourceUsage::Undefined) continue;
-        if (v.origin != ResourceOrigin::Imported && v.export_target == nullptr) continue;
+        if (v.origin != ResourceOrigin::Imported) continue;
 
         auto& phys_vec = phys_image_states[v.physical_image.get()];
         std::vector<RawSubresourceTransition> raw;

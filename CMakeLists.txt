@@ -45,11 +45,9 @@ add_library(vulchovy STATIC
     src/render/camera.cpp
     src/render/frame/frame_manager.cpp
     src/render/frame/uniform_arena.cpp
-    src/render/frame_graph/builder.cpp
     src/render/frame_graph/compiler.cpp
     src/render/frame_graph/frame_graph.cpp
     src/render/frame_graph/graphviz.cpp
-    src/render/frame_graph/resources.cpp
     src/render/frame_graph/transient_pool.cpp
     src/render/render_context.cpp
     src/render/render_target.cpp
