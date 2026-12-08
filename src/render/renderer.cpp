@@ -71,6 +71,7 @@ Renderer::Renderer(rhi::Device& device)
     : device_(device),
       resources_(device),
       shadow_pass_(device),
+      ibl_baker_(device),
       gbuffer_pass_(device),
       deferred_lighting_pass_(device),
       skybox_pass_(device),
@@ -148,6 +149,7 @@ void Renderer::add_scene_passes(fg::FrameGraph& graph, fg::Blackboard& blackboar
         .height = output_target.height,
     });
     shadow_pass_.add_to_graph(graph, blackboard, resolved);
+    ibl_baker_.add_to_graph(graph, blackboard, resolved);
     gbuffer_pass_.add_to_graph(graph, blackboard, resolved);
     deferred_lighting_pass_.add_to_graph(graph, blackboard, resolved);
     skybox_pass_.add_to_graph(graph, blackboard, resolved);

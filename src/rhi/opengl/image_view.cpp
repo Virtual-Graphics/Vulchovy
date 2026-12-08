@@ -9,10 +9,18 @@ namespace {
 void validate_view(const Image& image, const ImageViewDesc& desc) {
     const auto& source = image.desc();
     const auto& range = desc.range;
-    if (desc.type != ImageViewType::D2 || desc.format != source.format ||
+    const bool valid_type_and_layers = [&]() {
+        if (desc.type == ImageViewType::Cube) {
+            return source.cube_compatible && range.base_array_layer == 0 && range.array_layer_count == 6;
+        }
+        if (desc.type == ImageViewType::D2) {
+            return range.array_layer_count == 1 && range.base_array_layer < source.array_layers;
+        }
+        return false;
+    }();
+    if (!valid_type_and_layers || desc.format != source.format ||
         range.base_mip_level >= source.mip_levels || range.mip_level_count == 0 ||
-        range.mip_level_count > source.mip_levels - range.base_mip_level ||
-        range.base_array_layer != 0 || range.array_layer_count != 1) {
+        range.mip_level_count > source.mip_levels - range.base_mip_level) {
         throw std::invalid_argument("Unsupported image view type, format, or subresource range");
     }
 
@@ -69,7 +77,8 @@ ImageView::ImageView(std::shared_ptr<Image> image, const ImageViewDesc& desc)
     if (!id_) { 
         throw std::runtime_error("Could not create OpenGL image view");
     }
-    glTextureView(id_, GL_TEXTURE_2D, image_->native_texture(), image_format_info(desc_.format).internal_format,
+    const GLenum target = desc_.type == ImageViewType::Cube ? GL_TEXTURE_CUBE_MAP : GL_TEXTURE_2D;
+    glTextureView(id_, target, image_->native_texture(), image_format_info(desc_.format).internal_format,
                   desc_.range.base_mip_level, desc_.range.mip_level_count,
                   desc_.range.base_array_layer, desc_.range.array_layer_count);
     if (!glIsTexture(id_)){ 

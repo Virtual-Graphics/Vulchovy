@@ -27,4 +27,18 @@ private:
 
 GraphicsPipeline& require_opengl_graphics_pipeline(rhi::GraphicsPipeline& pipeline);
 
+class ComputePipeline final : public rhi::ComputePipeline {
+public:
+    ComputePipeline(const rhi::Device& device, const rhi::ComputePipelineDesc& desc);
+
+    const rhi::ComputePipelineDesc& desc() const noexcept override { return desc_; }
+    Program& program() const noexcept { return program_; }
+
+private:
+    rhi::ComputePipelineDesc desc_;
+    mutable Program program_;
+};
+
+ComputePipeline& require_opengl_compute_pipeline(rhi::ComputePipeline& pipeline);
+
 } // namespace vulchovy::rhi::gl

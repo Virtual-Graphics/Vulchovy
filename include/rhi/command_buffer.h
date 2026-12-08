@@ -40,6 +40,8 @@ public:
 
     // Binds a compiled graphics pipeline (shaders, vertex layout, raster/depth/blend state).
     virtual void bind_pipeline(GraphicsPipeline& pipeline) = 0;
+    // Binds a compiled compute pipeline. Must be called outside begin_rendering()/end_rendering().
+    virtual void bind_compute_pipeline(ComputePipeline& pipeline) = 0;
     virtual void set_scissor(std::int32_t x, std::int32_t y, std::uint32_t width, std::uint32_t height) = 0;
 
     // Binds a uniform buffer range to a numbered binding point.
@@ -53,11 +55,15 @@ public:
 
     // Binds an image view + sampler pair to a texture unit / binding slot.
     virtual void bind_sampled_image(std::uint32_t slot, const ImageView& view, const Sampler& sampler) = 0;
+    // Binds a storage image view to an image unit (for compute shader imageLoad/imageStore).
+    virtual void bind_storage_image(std::uint32_t slot, const ImageView& view) = 0;
 
     virtual void bind_vertex_buffer(std::uint32_t slot, std::shared_ptr<Buffer> buffer, std::size_t offset_bytes = 0) = 0;
     virtual void bind_index_buffer(std::shared_ptr<Buffer> buffer, IndexType type, std::size_t offset_bytes = 0) = 0;
     virtual void draw(std::uint32_t vertex_count, std::uint32_t first_vertex = 0) = 0;
     virtual void draw_indexed(std::uint32_t index_count, std::uint32_t first_index = 0, std::int32_t  base_vertex  = 0) = 0;
+    // Dispatches compute workgroups. Must be called outside begin_rendering()/end_rendering().
+    virtual void dispatch(std::uint32_t groups_x, std::uint32_t groups_y, std::uint32_t groups_z) = 0;
 
 protected:
     CommandBuffer() = default;

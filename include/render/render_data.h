@@ -45,6 +45,7 @@ struct Environment {
     float         bloom_threshold_ = 1.0f;
     float         bloom_intensity_ = 0.35f;
     float         exposure_        = 1.0f;
+    float         ibl_intensity_   = 1.0f;
 };
 
 // A single mesh draw: transform + GPU resource handles.

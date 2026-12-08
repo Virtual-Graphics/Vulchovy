@@ -28,6 +28,7 @@ public:
     void wait(rhi::Fence& fence) override;
 
     std::shared_ptr<rhi::GraphicsPipeline> create_graphics_pipeline(const rhi::GraphicsPipelineDesc& desc) override;
+    std::shared_ptr<rhi::ComputePipeline> create_compute_pipeline(const rhi::ComputePipelineDesc& desc) override;
 
     std::shared_ptr<rhi::Buffer> create_buffer(const BufferDesc& desc) override;
     void upload_buffer(rhi::Buffer& buffer, std::span<const std::byte> bytes, std::size_t offset_bytes) override;

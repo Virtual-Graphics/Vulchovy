@@ -48,9 +48,12 @@ bool supports_image_desc(const ImageDesc& desc, const DeviceLimits& limits) {
                                ImageUsage::DepthStencilAttachment | ImageUsage::TransferSource | ImageUsage::TransferDestination;
     const auto usage_bits = static_cast<std::uint32_t>(desc.usage);
     const auto size_limit = std::min(limits.max_texture_size, static_cast<std::uint32_t>(std::numeric_limits<GLsizei>::max()));
+    const bool valid_layers = desc.cube_compatible
+        ? (desc.array_layers == 6 && desc.extent.width == desc.extent.height)
+        : (desc.array_layers == 1);
     if (desc.dimension != ImageDimension::D2 || desc.extent.width == 0 || desc.extent.height == 0 || desc.extent.depth != 1 ||
         desc.extent.width > size_limit || desc.extent.height > size_limit ||
-        desc.array_layers != 1 || desc.samples != 1 || desc.cube_compatible ||
+        !valid_layers || desc.samples != 1 ||
         desc.mip_levels == 0 || desc.mip_levels > std::bit_width(std::max(desc.extent.width, desc.extent.height)) ||
         usage_bits == 0 || (usage_bits & ~static_cast<std::uint32_t>(all_usage)) != 0) {
         return false;
@@ -75,20 +78,21 @@ bool supports_image_desc(const ImageDesc& desc, const DeviceLimits& limits) {
         return false;
     }
 
+    const GLenum target = desc.cube_compatible ? GL_TEXTURE_CUBE_MAP : GL_TEXTURE_2D;
     GLint supported = GL_FALSE;
-    glGetInternalformativ(GL_TEXTURE_2D, info.internal_format, GL_INTERNALFORMAT_SUPPORTED, 1, &supported);
+    glGetInternalformativ(target, info.internal_format, GL_INTERNALFORMAT_SUPPORTED, 1, &supported);
     if (supported != GL_TRUE) {
         return false;
     }
     if (has_usage(desc.usage, ImageUsage::ColorAttachment) || has_usage(desc.usage, ImageUsage::DepthStencilAttachment)) {
-        glGetInternalformativ(GL_TEXTURE_2D, info.internal_format, GL_FRAMEBUFFER_RENDERABLE, 1, &supported);
+        glGetInternalformativ(target, info.internal_format, GL_FRAMEBUFFER_RENDERABLE, 1, &supported);
         if (supported != GL_FULL_SUPPORT && supported != GL_CAVEAT_SUPPORT) {
             return false;
         }
     }
     if (has_usage(desc.usage, ImageUsage::Storage)) {
         for (const auto property : { GL_SHADER_IMAGE_LOAD, GL_SHADER_IMAGE_STORE }) {
-            glGetInternalformativ(GL_TEXTURE_2D, info.internal_format, property, 1, &supported);
+            glGetInternalformativ(target, info.internal_format, property, 1, &supported);
             if (supported != GL_FULL_SUPPORT && supported != GL_CAVEAT_SUPPORT)
                 return false;
         }
@@ -117,7 +121,8 @@ Image::Image(const rhi::Device& device, const ImageDesc& desc)
     }
 
     const auto info = image_format_info(desc.format);
-    glCreateTextures(GL_TEXTURE_2D, 1, &id_);
+    const GLenum target = desc.cube_compatible ? GL_TEXTURE_CUBE_MAP : GL_TEXTURE_2D;
+    glCreateTextures(target, 1, &id_);
     if (!id_) {
         throw std::runtime_error("Could not create OpenGL image");
     }
@@ -175,7 +180,8 @@ private:
 void upload_image_data(const Image& image, const ImageUpload& upload) {
     const auto& desc = image.desc();
     const auto info = image_format_info(desc.format);
-    if (!has_usage(desc.usage, ImageUsage::TransferDestination) || info.is_depth || upload.mip_level >= desc.mip_levels || upload.array_layer != 0) {
+    if (!has_usage(desc.usage, ImageUsage::TransferDestination) || info.is_depth ||
+        upload.mip_level >= desc.mip_levels || upload.array_layer >= desc.array_layers) {
         throw std::invalid_argument("Image upload requires a color transfer " "destination and an existing mip/layer");
     }
 
@@ -208,9 +214,16 @@ void upload_image_data(const Image& image, const ImageUpload& upload) {
     glPixelStorei(GL_UNPACK_SKIP_IMAGES, 0);
     glPixelStorei(GL_UNPACK_SWAP_BYTES, GL_FALSE);
     glPixelStorei(GL_UNPACK_LSB_FIRST, GL_FALSE);
-    glTextureSubImage2D(image.native_texture(), static_cast<GLint>(upload.mip_level), 0, 0,
-                        static_cast<GLsizei>(width), static_cast<GLsizei>(height),
-                        info.pixel_format, info.pixel_type, upload.bytes.data());
+    if (desc.cube_compatible) {
+        glTextureSubImage3D(image.native_texture(), static_cast<GLint>(upload.mip_level), 0, 0,
+                            static_cast<GLint>(upload.array_layer),
+                            static_cast<GLsizei>(width), static_cast<GLsizei>(height), 1,
+                            info.pixel_format, info.pixel_type, upload.bytes.data());
+    } else {
+        glTextureSubImage2D(image.native_texture(), static_cast<GLint>(upload.mip_level), 0, 0,
+                            static_cast<GLsizei>(width), static_cast<GLsizei>(height),
+                            info.pixel_format, info.pixel_type, upload.bytes.data());
+    }
 }
 
 } // namespace vulchovy::rhi::gl

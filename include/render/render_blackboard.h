@@ -33,6 +33,13 @@ struct GBufferData {
     fg::ImageHandle depth;    // Scene depth buffer
 };
 
+struct IBLData {
+    const rhi::ImageView* irradiance_view   = nullptr;
+    const rhi::ImageView* prefilter_view    = nullptr;
+    const rhi::ImageView* brdf_lut_view     = nullptr;
+    float                 max_prefilter_lod = 0.0f;
+};
+
 // Convenience helpers to import render targets into a FrameGraph as MainTargetData.
 inline MainTargetData import_render_attachments(
     fg::FrameGraph& graph, std::string_view name, const RenderAttachments& attachments,

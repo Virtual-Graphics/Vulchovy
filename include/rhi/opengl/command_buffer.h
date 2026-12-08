@@ -26,6 +26,7 @@ public:
     void end() override;
 
     void bind_pipeline(rhi::GraphicsPipeline& pipeline) override;
+    void bind_compute_pipeline(rhi::ComputePipeline& pipeline) override;
     void set_scissor(std::int32_t x, std::int32_t y, std::uint32_t width, std::uint32_t height) override;
     void bind_uniform_buffer(std::uint32_t binding, rhi::Buffer& buffer,
                              std::size_t offset_bytes, std::size_t size_bytes) override;
@@ -33,6 +34,7 @@ public:
                        std::size_t offset_bytes) override;
     void bind_sampled_image(std::uint32_t slot, const rhi::ImageView& view,
                             const rhi::Sampler& sampler) override;
+    void bind_storage_image(std::uint32_t slot, const rhi::ImageView& view) override;
     void bind_vertex_buffer(std::uint32_t slot, std::shared_ptr<rhi::Buffer> buffer,
                             std::size_t offset_bytes = 0) override;
     void bind_index_buffer(std::shared_ptr<rhi::Buffer> buffer, IndexType type,
@@ -40,6 +42,7 @@ public:
     void draw(std::uint32_t vertex_count, std::uint32_t first_vertex = 0) override;
     void draw_indexed(std::uint32_t index_count, std::uint32_t first_index = 0,
                       std::int32_t base_vertex = 0) override;
+    void dispatch(std::uint32_t groups_x, std::uint32_t groups_y, std::uint32_t groups_z) override;
 
     void replay(FrameBuffer& framebuffer);
 

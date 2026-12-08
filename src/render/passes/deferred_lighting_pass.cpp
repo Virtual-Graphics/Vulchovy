@@ -25,6 +25,7 @@ struct alignas(16) DeferredSceneUBO {
     glm::vec4 dir_light_color;
     glm::mat4 light_view_proj;
     glm::vec4 shadow_params; // x = shadow_enabled, y = depth_bias, z = normal_bias, w = point_light_count
+    glm::vec4 ibl_params;    // x = has_ibl, y = ibl_intensity, z = max_prefilter_lod
     std::array<PointLightGPU, kMaxPointLights> point_lights;
 };
 
@@ -35,6 +36,9 @@ constexpr std::uint32_t kAlbedoSlot      = 2;
 constexpr std::uint32_t kMaterialSlot    = 3;
 constexpr std::uint32_t kEmissiveSlot    = 4;
 constexpr std::uint32_t kShadowMapSlot   = 5;
+constexpr std::uint32_t kIrradianceSlot  = 6;
+constexpr std::uint32_t kPrefilterSlot   = 7;
+constexpr std::uint32_t kBrdfLutSlot     = 8;
 
 glm::vec3 srgb_to_linear(const glm::vec3& c) {
     return glm::pow(glm::max(c, glm::vec3(0.0f)), glm::vec3(2.2f));
@@ -62,6 +66,23 @@ DeferredLightingPass::DeferredLightingPass(rhi::Device& device) {
         .address_w = rhi::AddressMode::ClampToEdge,
         .compare   = rhi::CompareOp::LessEqual,
     });
+
+    ibl_cube_sampler_ = device.create_sampler({
+        .min_filter = rhi::Filter::Linear,
+        .mag_filter = rhi::Filter::Linear,
+        .mip_filter = rhi::MipmapFilter::Linear,
+        .address_u  = rhi::AddressMode::ClampToEdge,
+        .address_v  = rhi::AddressMode::ClampToEdge,
+        .address_w  = rhi::AddressMode::ClampToEdge,
+    });
+
+    brdf_lut_sampler_ = device.create_sampler({
+        .min_filter = rhi::Filter::Linear,
+        .mag_filter = rhi::Filter::Linear,
+        .address_u  = rhi::AddressMode::ClampToEdge,
+        .address_v  = rhi::AddressMode::ClampToEdge,
+        .address_w  = rhi::AddressMode::ClampToEdge,
+    });
 }
 
 void DeferredLightingPass::add_to_graph(fg::FrameGraph& graph, fg::Blackboard& blackboard,
@@ -74,6 +95,7 @@ void DeferredLightingPass::add_to_graph(fg::FrameGraph& graph, fg::Blackboard& b
         fg::ImageHandle emissive;
         fg::ImageHandle shadow_map;
         glm::mat4       light_view_proj{ 1.0f };
+        IBLData         ibl{};
     };
 
     graph.add_graphics_pass<PassData>(name(),
@@ -88,6 +110,9 @@ void DeferredLightingPass::add_to_graph(fg::FrameGraph& graph, fg::Blackboard& b
             if (const auto* shadow = blackboard.try_get<ShadowData>()) {
                 data.shadow_map      = builder.read(shadow->shadow_map, rhi::ResourceUsage::FragmentShaderRead);
                 data.light_view_proj = shadow->light_view_proj;
+            }
+            if (const auto* ibl = blackboard.try_get<IBLData>()) {
+                data.ibl = *ibl;
             }
 
             const auto& main = blackboard.get<MainTargetData>();
@@ -127,6 +152,16 @@ void DeferredLightingPass::add_to_graph(fg::FrameGraph& graph, fg::Blackboard& b
                 ubo.point_lights[i].color_intensity = glm::vec4(srgb_to_linear(pl.color_) * pl.intensity_, 0.0f);
             }
 
+            const bool has_ibl = data.ibl.irradiance_view != nullptr &&
+                                 data.ibl.prefilter_view != nullptr &&
+                                 data.ibl.brdf_lut_view != nullptr;
+            ubo.ibl_params = {
+                has_ibl ? 1.0f : 0.0f,
+                render_data.environment_.ibl_intensity_,
+                data.ibl.max_prefilter_lod,
+                0.0f,
+            };
+
             ctx.push_uniform(kSceneUboBinding, ubo);
 
             cmd.bind_sampled_image(kPositionSlot, res.sampled_view(data.position), *gbuffer_sampler_);
@@ -136,6 +171,11 @@ void DeferredLightingPass::add_to_graph(fg::FrameGraph& graph, fg::Blackboard& b
             cmd.bind_sampled_image(kEmissiveSlot, res.sampled_view(data.emissive), *gbuffer_sampler_);
             if (data.shadow_map) {
                 cmd.bind_sampled_image(kShadowMapSlot, res.sampled_view(data.shadow_map), *shadow_sampler_);
+            }
+            if (has_ibl) {
+                cmd.bind_sampled_image(kIrradianceSlot, *data.ibl.irradiance_view, *ibl_cube_sampler_);
+                cmd.bind_sampled_image(kPrefilterSlot,  *data.ibl.prefilter_view,  *ibl_cube_sampler_);
+                cmd.bind_sampled_image(kBrdfLutSlot,    *data.ibl.brdf_lut_view,   *brdf_lut_sampler_);
             }
 
             cmd.draw(3);

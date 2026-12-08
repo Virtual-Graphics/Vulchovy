@@ -9,6 +9,9 @@ layout (binding = 2) uniform sampler2D g_albedo_ao;
 layout (binding = 3) uniform sampler2D g_material;
 layout (binding = 4) uniform sampler2D g_emissive;
 layout (binding = 5) uniform sampler2DShadow u_shadow_map;
+layout (binding = 6) uniform samplerCube u_irradiance_map;
+layout (binding = 7) uniform samplerCube u_prefilter_map;
+layout (binding = 8) uniform sampler2D u_brdf_lut;
 
 const int kMaxPointLights = 64;
 const float kPi = 3.14159265359;
@@ -26,6 +29,7 @@ layout (std140, binding = 0) uniform DeferredSceneBlock {
     vec4 u_dir_light_color;   // rgb = linear color * intensity
     mat4 u_light_view_proj;
     vec4 u_shadow_params;     // x = shadow_enabled, y = depth_bias, z = normal_bias, w = point_light_count
+    vec4 u_ibl_params;        // x = has_ibl, y = ibl_intensity, z = max_prefilter_lod
     PointLightData u_point_lights[kMaxPointLights];
 };
 
@@ -52,6 +56,10 @@ float geometry_smith(vec3 N, vec3 V, vec3 L, float roughness) {
 
 vec3 fresnel_schlick(float cos_theta, vec3 F0) {
     return F0 + (1.0 - F0) * pow(clamp(1.0 - cos_theta, 0.0, 1.0), 5.0);
+}
+
+vec3 fresnel_schlick_roughness(float cos_theta, vec3 F0, float roughness) {
+    return F0 + (max(vec3(1.0 - roughness), F0) - F0) * pow(clamp(1.0 - cos_theta, 0.0, 1.0), 5.0);
 }
 
 vec3 evaluate_pbr(vec3 N, vec3 V, vec3 L, vec3 albedo, float metallic, float roughness, vec3 F0) {
@@ -144,8 +152,23 @@ void main() {
         }
     }
 
-    // Fallback ambient (will be replaced by IBL in Phase 2)
-    vec3 ambient = u_ambient_color.rgb * albedo * ao * (1.0 - metallic * 0.5);
+    vec3 ambient;
+    if (u_ibl_params.x > 0.5) {
+        float NdotV = max(dot(N, V), 0.0);
+        vec3 F = fresnel_schlick_roughness(NdotV, F0, roughness);
+        vec3 kD = (vec3(1.0) - F) * (1.0 - metallic);
+        vec3 irradiance = texture(u_irradiance_map, N).rgb;
+        vec3 diffuse_ibl = irradiance * albedo;
+
+        vec3 R = reflect(-V, N);
+        vec3 prefiltered = textureLod(u_prefilter_map, R, roughness * u_ibl_params.z).rgb;
+        vec2 brdf = texture(u_brdf_lut, vec2(NdotV, roughness)).rg;
+        vec3 specular_ibl = prefiltered * (F * brdf.x + brdf.y);
+
+        ambient = (kD * diffuse_ibl + specular_ibl) * ao * u_ibl_params.y;
+    } else {
+        ambient = u_ambient_color.rgb * albedo * ao * (1.0 - metallic * 0.5);
+    }
     vec3 color = ambient + Lo + emissive;
     o_color = vec4(color, 1.0);
 }

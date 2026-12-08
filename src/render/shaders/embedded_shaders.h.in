@@ -25,5 +25,9 @@ inline constexpr char bloom_prefilter_frag[] = R"vulcal_glsl(@BLOOM_PREFILTER_FR
 inline constexpr char bloom_downsample_frag[] = R"vulcal_glsl(@BLOOM_DOWNSAMPLE_FRAG@)vulcal_glsl";
 inline constexpr char bloom_upsample_frag[] = R"vulcal_glsl(@BLOOM_UPSAMPLE_FRAG@)vulcal_glsl";
 inline constexpr char tone_mapping_frag[] = R"vulcal_glsl(@TONE_MAPPING_FRAG@)vulcal_glsl";
+inline constexpr char ibl_brdf_lut_comp[] = R"vulcal_glsl(@IBL_BRDF_LUT_COMP@)vulcal_glsl";
+inline constexpr char ibl_equirect_to_cube_comp[] = R"vulcal_glsl(@IBL_EQUIRECT_TO_CUBE_COMP@)vulcal_glsl";
+inline constexpr char ibl_irradiance_comp[] = R"vulcal_glsl(@IBL_IRRADIANCE_COMP@)vulcal_glsl";
+inline constexpr char ibl_prefilter_comp[] = R"vulcal_glsl(@IBL_PREFILTER_COMP@)vulcal_glsl";
 
 } // namespace vulchovy::render::shaders

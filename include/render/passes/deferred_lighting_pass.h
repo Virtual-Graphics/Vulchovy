@@ -23,6 +23,8 @@ public:
 private:
     std::shared_ptr<rhi::Sampler> gbuffer_sampler_;
     std::shared_ptr<rhi::Sampler> shadow_sampler_;
+    std::shared_ptr<rhi::Sampler> ibl_cube_sampler_;
+    std::shared_ptr<rhi::Sampler> brdf_lut_sampler_;
 };
 
 } // namespace vulchovy::render

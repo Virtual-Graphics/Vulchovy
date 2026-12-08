@@ -81,4 +81,25 @@ GraphicsPipeline& require_opengl_graphics_pipeline(rhi::GraphicsPipeline& pipeli
     return *p;
 }
 
+ComputePipeline::ComputePipeline(const rhi::Device& /*device*/,
+                                 const rhi::ComputePipelineDesc& desc)
+    : desc_(desc) {
+    if (!desc.compute_shader.glsl) {
+        throw std::invalid_argument("ComputePipelineDesc requires a GLSL compute shader source");
+    }
+    if (!desc_.debug_name.empty()) {
+        rhi::log::debug("Compiling compute pipeline '{}'", desc_.debug_name);
+    }
+
+    Shader comp(Shader::Type::Compute, desc.compute_shader.glsl);
+    program_.attach(comp);
+    program_.link();
+}
+
+ComputePipeline& require_opengl_compute_pipeline(rhi::ComputePipeline& pipeline) {
+    auto* p = dynamic_cast<ComputePipeline*>(&pipeline);
+    if (!p) throw std::invalid_argument("ComputePipeline does not use the OpenGL backend");
+    return *p;
+}
+
 } // namespace vulchovy::rhi::gl

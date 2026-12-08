@@ -211,7 +211,8 @@ void CommandBuffer::pipeline_barrier(const BarrierBatch& barriers) {
     GLbitfield gl_bits = 0;
     for (const auto& img : barriers.images) {
         if (needs_gl_memory_barrier(img.before, img.after)) {
-            gl_bits |= GL_SHADER_IMAGE_ACCESS_BARRIER_BIT | GL_TEXTURE_FETCH_BARRIER_BIT | GL_FRAMEBUFFER_BARRIER_BIT;
+            gl_bits |= GL_SHADER_IMAGE_ACCESS_BARRIER_BIT | GL_TEXTURE_FETCH_BARRIER_BIT |
+                       GL_FRAMEBUFFER_BARRIER_BIT | GL_TEXTURE_UPDATE_BARRIER_BIT | GL_PIXEL_BUFFER_BARRIER_BIT;
         }
     }
     for (const auto& buf : barriers.buffers) {
@@ -400,6 +401,15 @@ void CommandBuffer::bind_pipeline(rhi::GraphicsPipeline& pipeline) {
     topology_ = native.desc().topology;
 }
 
+void CommandBuffer::bind_compute_pipeline(rhi::ComputePipeline& pipeline) {
+    if (state_ != State::Recording) throw std::logic_error("Cannot bind compute pipeline outside command recording");
+    if (rendering_) throw std::logic_error("Cannot bind compute pipeline inside begin_rendering()/end_rendering()");
+    auto& native = require_opengl_compute_pipeline(pipeline);
+    commands_.emplace_back([&native](ReplayState&) {
+        native.program().use();
+    });
+}
+
 void CommandBuffer::set_scissor(std::int32_t x, std::int32_t y, std::uint32_t width, std::uint32_t height) {
     require_rendering();
     commands_.emplace_back([x, y, width, height](ReplayState&) {
@@ -410,7 +420,7 @@ void CommandBuffer::set_scissor(std::int32_t x, std::int32_t y, std::uint32_t wi
 
 void CommandBuffer::bind_uniform_buffer(std::uint32_t binding, rhi::Buffer& buffer,
                                          std::size_t offset_bytes, std::size_t size_bytes) {
-    require_rendering();
+    if (state_ != State::Recording) throw std::logic_error("Cannot bind uniform buffer outside command recording");
     auto& native = require_device_buffer(device_, buffer, BufferUsage::Uniform);
     const auto total = native.desc().size_bytes;
     if (offset_bytes >= total) throw std::invalid_argument("Uniform buffer offset exceeds the allocation");
@@ -444,7 +454,7 @@ void CommandBuffer::update_buffer(rhi::Buffer& buffer, std::span<const std::byte
 
 void CommandBuffer::bind_sampled_image(std::uint32_t slot, const rhi::ImageView& view,
                                        const rhi::Sampler& sampler) {
-    require_rendering();
+    if (state_ != State::Recording) throw std::logic_error("Cannot bind sampled image outside command recording");
     if (&view.device() != &device_ || &sampler.device() != &device_ || view.desc().kind != ImageViewUsage::Sampled) {
         throw std::invalid_argument("Sampled image and sampler must belong to the command buffer's device");
     }
@@ -453,6 +463,21 @@ void CommandBuffer::bind_sampled_image(std::uint32_t slot, const rhi::ImageView&
     commands_.emplace_back([slot, &image_view, &native_sampler](ReplayState&) {
         glBindTextureUnit(slot, image_view.native_texture());
         glBindSampler(slot, native_sampler.native_sampler());
+    });
+}
+
+void CommandBuffer::bind_storage_image(std::uint32_t slot, const rhi::ImageView& view) {
+    if (state_ != State::Recording) throw std::logic_error("Cannot bind storage image outside command recording");
+    if (rendering_) throw std::logic_error("Cannot bind storage image inside begin_rendering()/end_rendering()");
+    if (&view.device() != &device_ || view.desc().kind != ImageViewUsage::Storage) {
+        throw std::invalid_argument("Storage image view must belong to the command buffer's device and have Storage kind");
+    }
+    const auto& image_view = require_opengl_image_view(view);
+    const auto info = image_format_info(image_view.desc().format);
+    const GLboolean layered = (image_view.desc().type == ImageViewType::Cube ||
+                               image_view.desc().range.array_layer_count > 1) ? GL_TRUE : GL_FALSE;
+    commands_.emplace_back([slot, &image_view, layered, internal_format = info.internal_format](ReplayState&) {
+        glBindImageTexture(slot, image_view.native_texture(), 0, layered, 0, GL_READ_WRITE, internal_format);
     });
 }
 
@@ -555,6 +580,15 @@ void CommandBuffer::draw_indexed(std::uint32_t index_count, std::uint32_t first_
         vao.bind();
         glDrawElementsBaseVertex(primitive, static_cast<GLsizei>(index_count), native_type,
                                  reinterpret_cast<const void*>(index_offset), base_vertex);
+    });
+}
+
+void CommandBuffer::dispatch(std::uint32_t groups_x, std::uint32_t groups_y, std::uint32_t groups_z) {
+    if (state_ != State::Recording) throw std::logic_error("Cannot dispatch outside command recording");
+    if (rendering_) throw std::logic_error("Cannot dispatch inside begin_rendering()/end_rendering()");
+    if (groups_x == 0 || groups_y == 0 || groups_z == 0) return;
+    commands_.emplace_back([groups_x, groups_y, groups_z](ReplayState&) {
+        glDispatchCompute(groups_x, groups_y, groups_z);
     });
 }
 

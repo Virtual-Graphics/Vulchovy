@@ -39,6 +39,7 @@ Device::Device(ProcLoader load_proc) {
     }
 
     PipelineState::reset_cache();
+    glEnable(GL_TEXTURE_CUBE_MAP_SEAMLESS);
     GLint texture_size = 0;
     GLint framebuffer_width = 0;
     GLint framebuffer_height = 0;
@@ -109,6 +110,10 @@ void Device::wait(rhi::Fence& fence) {
 
 std::shared_ptr<rhi::GraphicsPipeline> Device::create_graphics_pipeline(const rhi::GraphicsPipelineDesc& desc) {
     return std::make_shared<GraphicsPipeline>(*this, desc);
+}
+
+std::shared_ptr<rhi::ComputePipeline> Device::create_compute_pipeline(const rhi::ComputePipelineDesc& desc) {
+    return std::make_shared<ComputePipeline>(*this, desc);
 }
 
 std::shared_ptr<rhi::Buffer> Device::create_buffer(const BufferDesc& desc) {

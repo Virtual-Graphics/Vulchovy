@@ -3,6 +3,7 @@
 #include "render/frame/frame_manager.h"
 #include "render/frame_graph/frame_graph.h"
 #include "render/frame_graph/transient_pool.h"
+#include "render/ibl_baker.h"
 #include "render/passes/bloom_pass.h"
 #include "render/passes/debug_pass.h"
 #include "render/passes/deferred_lighting_pass.h"
@@ -87,6 +88,7 @@ private:
     rhi::Device&         device_;
     ResourceManager      resources_;
     ShadowPass           shadow_pass_;
+    IBLBaker             ibl_baker_;
     GBufferPass          gbuffer_pass_;
     DeferredLightingPass deferred_lighting_pass_;
     SkyboxPass           skybox_pass_;

@@ -83,4 +83,20 @@ protected:
     GraphicsPipeline& operator=(const GraphicsPipeline&) = delete;
 };
 
+struct ComputePipelineDesc {
+    ShaderSource compute_shader;
+    std::string  debug_name;
+};
+
+class ComputePipeline {
+public:
+    virtual ~ComputePipeline() = default;
+    virtual const ComputePipelineDesc& desc() const noexcept = 0;
+
+protected:
+    ComputePipeline() = default;
+    ComputePipeline(const ComputePipeline&) = delete;
+    ComputePipeline& operator=(const ComputePipeline&) = delete;
+};
+
 } // namespace vulchovy::rhi

@@ -41,6 +41,7 @@ public:
     virtual void wait(Fence& fence) = 0;
 
     virtual std::shared_ptr<GraphicsPipeline> create_graphics_pipeline(const GraphicsPipelineDesc& desc) = 0;
+    virtual std::shared_ptr<ComputePipeline> create_compute_pipeline(const ComputePipelineDesc& desc) = 0;
 
     virtual std::shared_ptr<Buffer> create_buffer(const BufferDesc& desc) = 0;
     // Copies initialization data. A subsequent ordered submit can read it.
