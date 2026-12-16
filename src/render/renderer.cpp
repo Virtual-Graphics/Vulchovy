@@ -7,6 +7,7 @@
 #include "rhi/log.h"
 
 #include <algorithm>
+#include <glm/gtc/matrix_inverse.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 #include <stdexcept>
 #include <utility>
@@ -69,8 +70,9 @@ std::shared_ptr<const ResolvedScene> resolve_scene(const ResourceManager& resour
                             m.mesh_.value_, m.materials_.size());
             throw std::invalid_argument("Render item references an invalid resource");
         }
-        const AABB world_bounds = mesh->local_bounds.transformed(m.world_transform_);
-        for (const auto& sub : mesh->submeshes) {
+        const glm::mat4 normal_matrix = glm::mat4(glm::transpose(glm::inverse(glm::mat3(m.world_transform_))));
+        for (std::size_t si = 0; si < mesh->submeshes.size(); ++si) {
+            const auto& sub        = mesh->submeshes[si];
             const std::size_t slot = sub.material_slot_ < m.materials_.size() ? sub.material_slot_ : 0u;
             const auto mat_handle  = m.materials_[slot];
             const auto* mat        = resources.find_material(mat_handle);
@@ -78,13 +80,15 @@ std::shared_ptr<const ResolvedScene> resolve_scene(const ResourceManager& resour
                 rhi::log::error("Render item references an invalid material: {}", mat_handle.value_);
                 throw std::invalid_argument("Render item references an invalid resource");
             }
+            const AABB& local_sub_bounds = si < mesh->submesh_bounds.size() ? mesh->submesh_bounds[si] : mesh->local_bounds;
             resolved->meshes.push_back(MeshDraw{
                 .mesh            = mesh,
                 .index_offset    = sub.index_offset_,
                 .index_count     = sub.index_count_,
                 .material        = resolve_material(resources, *mat),
                 .world_transform = m.world_transform_,
-                .world_bounds    = world_bounds,
+                .normal_matrix   = normal_matrix,
+                .world_bounds    = local_sub_bounds.transformed(m.world_transform_),
                 .entity_id       = m.entity_id_,
             });
         }

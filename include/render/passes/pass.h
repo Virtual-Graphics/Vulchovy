@@ -45,6 +45,7 @@ struct MeshDraw {
     std::uint32_t    index_count  = 0;
     ResolvedMaterial material;
     glm::mat4        world_transform{ 1.0f };
+    glm::mat4        normal_matrix{ 1.0f };
     AABB             world_bounds{};
     std::uint32_t    entity_id    = 0;
 };

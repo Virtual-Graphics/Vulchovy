@@ -5,7 +5,7 @@
 #include "render/resources/mesh_gpu.h"
 #include "render/shaders/embedded_shaders.h"
 
-#include <glm/gtc/matrix_inverse.hpp>
+#include <array>
 
 namespace vulchovy::render {
 namespace {
@@ -94,31 +94,46 @@ void GBufferPass::add_to_graph(fg::FrameGraph& graph, fg::Blackboard& blackboard
             });
 
             const auto formats = res.attachment_formats();
+            rhi::GraphicsPipeline* back_cull_pipeline = nullptr;
+            rhi::GraphicsPipeline* no_cull_pipeline   = nullptr;
+            rhi::GraphicsPipeline* bound_pipeline     = nullptr;
+            const MeshGPU*         bound_mesh         = nullptr;
+            std::array<const Texture*, 5> bound_textures{};
+
+            auto bind_tex = [&](std::uint32_t slot, const Texture* tex) {
+                if (bound_textures[slot] != tex) {
+                    cmd.bind_sampled_image(slot, tex->view(), tex->sampler());
+                    bound_textures[slot] = tex;
+                }
+            };
+
             for (const auto& m : scene->meshes) {
-                if (m.material.alpha_mode_ == AlphaMode::Blend) continue;
+                if (m.material.alpha_mode_ == AlphaMode::Blend || m.index_count == 0) continue;
                 if (!scene->camera_frustum.intersects(m.world_bounds)) {
                     if (scene->stats) ++scene->stats->gbuffer_culled;
                     continue;
                 }
                 if (scene->stats) ++scene->stats->gbuffer_draws;
 
-                const auto cull = m.material.double_sided_ ? rhi::CullMode::None : rhi::CullMode::Back;
-                cmd.bind_pipeline(get_or_create_pipeline(ctx.device(), formats, cull));
+                rhi::GraphicsPipeline*& target_pipeline = m.material.double_sided_ ? no_cull_pipeline : back_cull_pipeline;
+                if (!target_pipeline) {
+                    const auto cull = m.material.double_sided_ ? rhi::CullMode::None : rhi::CullMode::Back;
+                    target_pipeline = &get_or_create_pipeline(ctx.device(), formats, cull);
+                }
+                if (bound_pipeline != target_pipeline) {
+                    cmd.bind_pipeline(*target_pipeline);
+                    bound_pipeline = target_pipeline;
+                }
 
-                cmd.bind_sampled_image(kBaseColorSlot, m.material.base_color_texture_->view(),
-                                       m.material.base_color_texture_->sampler());
-                cmd.bind_sampled_image(kMetallicRoughnessSlot, m.material.metallic_roughness_texture_->view(),
-                                       m.material.metallic_roughness_texture_->sampler());
-                cmd.bind_sampled_image(kNormalSlot, m.material.normal_texture_->view(),
-                                       m.material.normal_texture_->sampler());
-                cmd.bind_sampled_image(kOcclusionSlot, m.material.occlusion_texture_->view(),
-                                       m.material.occlusion_texture_->sampler());
-                cmd.bind_sampled_image(kEmissiveSlot, m.material.emissive_texture_->view(),
-                                       m.material.emissive_texture_->sampler());
+                bind_tex(kBaseColorSlot, m.material.base_color_texture_);
+                bind_tex(kMetallicRoughnessSlot, m.material.metallic_roughness_texture_);
+                bind_tex(kNormalSlot, m.material.normal_texture_);
+                bind_tex(kOcclusionSlot, m.material.occlusion_texture_);
+                bind_tex(kEmissiveSlot, m.material.emissive_texture_);
 
                 ctx.push_uniform(kPerDrawBinding, PerDrawUBO{
                     .model             = m.world_transform,
-                    .normal_matrix     = glm::mat4(glm::transpose(glm::inverse(glm::mat3(m.world_transform)))),
+                    .normal_matrix     = m.normal_matrix,
                     .base_color_factor = m.material.base_color_factor_,
                     .pbr_factors       = glm::vec4(m.material.metallic_factor_, m.material.roughness_factor_,
                                                    m.material.normal_scale_, m.material.occlusion_strength_),
@@ -128,7 +143,13 @@ void GBufferPass::add_to_graph(fg::FrameGraph& graph, fg::Blackboard& blackboard
                                                    m.material.has_normal_map_ ? 1.0f : 0.0f,
                                                    0.0f),
                 });
-                draw_mesh(cmd, *m.mesh, m.index_offset, m.index_count);
+
+                if (bound_mesh != m.mesh) {
+                    cmd.bind_vertex_buffer(0, m.mesh->vertices);
+                    cmd.bind_index_buffer(m.mesh->indices, rhi::IndexType::Uint32);
+                    bound_mesh = m.mesh;
+                }
+                cmd.draw_indexed(m.index_count, m.index_offset);
             }
         });
 

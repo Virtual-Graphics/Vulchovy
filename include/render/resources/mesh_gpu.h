@@ -16,6 +16,7 @@ struct MeshGPU {
     std::shared_ptr<rhi::Buffer> indices;
     std::uint32_t index_count = 0;
     std::vector<SubMesh> submeshes;
+    std::vector<AABB> submesh_bounds;
     AABB local_bounds{};
 };
 

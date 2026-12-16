@@ -182,26 +182,51 @@ void ShadowPass::add_to_graph(fg::FrameGraph& graph, fg::Blackboard& blackboard,
                 const auto light_frustum = Frustum::from_view_projection(data.light_view_proj);
                 ctx.push_uniform(kSceneBinding, ShadowSceneUBO{ data.light_view_proj });
 
+                rhi::GraphicsPipeline* back_cull_pipeline = nullptr;
+                rhi::GraphicsPipeline* no_cull_pipeline   = nullptr;
+                rhi::GraphicsPipeline* bound_pipeline     = nullptr;
+                const MeshGPU*         bound_mesh         = nullptr;
+                const Texture*         bound_base_color   = nullptr;
+
                 for (const auto& m : scene->meshes) {
-                    if (m.material.alpha_mode_ == AlphaMode::Blend) continue;
+                    if (m.material.alpha_mode_ == AlphaMode::Blend || m.index_count == 0) continue;
                     if (!light_frustum.intersects(m.world_bounds)) {
                         if (scene->stats) ++scene->stats->shadow_culled;
                         continue;
                     }
                     if (scene->stats) ++scene->stats->shadow_draws;
 
-                    const auto cull = m.material.double_sided_ ? rhi::CullMode::None : rhi::CullMode::Back;
-                    cmd.bind_pipeline(get_or_create_pipeline(ctx.device(), formats, cull));
-                    cmd.bind_sampled_image(kBaseColorSlot, m.material.base_color_texture_->view(),
-                                           m.material.base_color_texture_->sampler());
+                    rhi::GraphicsPipeline*& target_pipeline = m.material.double_sided_ ? no_cull_pipeline : back_cull_pipeline;
+                    if (!target_pipeline) {
+                        const auto cull = m.material.double_sided_ ? rhi::CullMode::None : rhi::CullMode::Back;
+                        target_pipeline = &get_or_create_pipeline(ctx.device(), formats, cull);
+                    }
+                    if (bound_pipeline != target_pipeline) {
+                        cmd.bind_pipeline(*target_pipeline);
+                        bound_pipeline = target_pipeline;
+                    }
+
+                    const bool is_mask = m.material.alpha_mode_ == AlphaMode::Mask;
+                    if ((is_mask || bound_base_color == nullptr) && bound_base_color != m.material.base_color_texture_) {
+                        cmd.bind_sampled_image(kBaseColorSlot, m.material.base_color_texture_->view(),
+                                               m.material.base_color_texture_->sampler());
+                        bound_base_color = m.material.base_color_texture_;
+                    }
+
                     ctx.push_uniform(kPerDrawBinding, ShadowPerDrawUBO{
                         m.world_transform,
-                        glm::vec4(m.material.alpha_mode_ == AlphaMode::Mask ? 1.0f : 0.0f,
+                        glm::vec4(is_mask ? 1.0f : 0.0f,
                                   m.material.alpha_cutoff_,
                                   m.material.base_color_factor_.a,
                                   0.0f),
                     });
-                    draw_mesh(cmd, *m.mesh, m.index_offset, m.index_count);
+
+                    if (bound_mesh != m.mesh) {
+                        cmd.bind_vertex_buffer(0, m.mesh->vertices);
+                        cmd.bind_index_buffer(m.mesh->indices, rhi::IndexType::Uint32);
+                        bound_mesh = m.mesh;
+                    }
+                    cmd.draw_indexed(m.index_count, m.index_offset);
                 }
             });
     }

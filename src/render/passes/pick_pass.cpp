@@ -124,16 +124,34 @@ void PickPass::add_to_graph(fg::FrameGraph& graph, fg::Blackboard& blackboard,
 
             if (!scene->meshes.empty()) {
                 const auto formats = res.attachment_formats();
+                rhi::GraphicsPipeline* back_cull_pipeline = nullptr;
+                rhi::GraphicsPipeline* no_cull_pipeline   = nullptr;
+                rhi::GraphicsPipeline* bound_pipeline     = nullptr;
+                const MeshGPU*         bound_mesh         = nullptr;
+
                 for (const auto& m : scene->meshes) {
-                    if (m.entity_id == 0) continue;
+                    if (m.entity_id == 0 || m.index_count == 0) continue;
                     if (!scene->camera_frustum.intersects(m.world_bounds)) continue;
-                    const auto cull = m.material.double_sided_ ? rhi::CullMode::None : rhi::CullMode::Back;
-                    cmd.bind_pipeline(mesh_stage_.pipeline(ctx.device(), formats, cull));
+
+                    rhi::GraphicsPipeline*& target_pipeline = m.material.double_sided_ ? no_cull_pipeline : back_cull_pipeline;
+                    if (!target_pipeline) {
+                        const auto cull = m.material.double_sided_ ? rhi::CullMode::None : rhi::CullMode::Back;
+                        target_pipeline = &mesh_stage_.pipeline(ctx.device(), formats, cull);
+                    }
+                    if (bound_pipeline != target_pipeline) {
+                        cmd.bind_pipeline(*target_pipeline);
+                        bound_pipeline = target_pipeline;
+                    }
                     ctx.push_uniform(kPerDrawBinding, MeshPickPerDrawUBO{
                         m.world_transform,
                         glm::uvec4(m.entity_id, 0u, 0u, 0u),
                     });
-                    MeshStage::draw(cmd, *m.mesh, m.index_offset, m.index_count);
+                    if (bound_mesh != m.mesh) {
+                        cmd.bind_vertex_buffer(0, m.mesh->vertices);
+                        cmd.bind_index_buffer(m.mesh->indices, rhi::IndexType::Uint32);
+                        bound_mesh = m.mesh;
+                    }
+                    cmd.draw_indexed(m.index_count, m.index_offset);
                 }
             }
 

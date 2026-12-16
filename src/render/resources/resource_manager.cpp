@@ -54,6 +54,30 @@ AABB compute_local_bounds(const MeshData& data) {
     return AABB{ min_p, max_p };
 }
 
+AABB compute_submesh_bounds(const MeshData& data, const SubMesh& sub, const AABB& fallback) {
+    if (sub.index_count_ == 0 || data.vertices_.empty()) {
+        return fallback;
+    }
+    const std::size_t vert_count = data.vertices_.size();
+    bool initialized             = false;
+    glm::vec3 min_p{ 0.0f };
+    glm::vec3 max_p{ 0.0f };
+    const std::size_t end = static_cast<std::size_t>(sub.index_offset_) + sub.index_count_;
+    for (std::size_t i = sub.index_offset_; i < end; ++i) {
+        const std::uint32_t vi = data.indices_[i];
+        if (vi >= vert_count) continue;
+        const glm::vec3& p = data.vertices_[vi].position;
+        if (!initialized) {
+            min_p = max_p = p;
+            initialized   = true;
+        } else {
+            min_p = glm::min(min_p, p);
+            max_p = glm::max(max_p, p);
+        }
+    }
+    return initialized ? AABB{ min_p, max_p } : fallback;
+}
+
 } // namespace
 
 ResourceManager::ResourceManager(rhi::Device& device) : device_(device) {
@@ -92,12 +116,15 @@ MeshHandle ResourceManager::create_mesh(const MeshData& data) {
     if (data.submeshes_.empty()) {
         if (mesh->index_count > 0) {
             mesh->submeshes.push_back(SubMesh{ 0, mesh->index_count, 0 });
+            mesh->submesh_bounds.push_back(mesh->local_bounds);
         }
     } else {
+        mesh->submesh_bounds.reserve(data.submeshes_.size());
         for (const auto& sub : data.submeshes_) {
             if (static_cast<std::uint64_t>(sub.index_offset_) + sub.index_count_ > mesh->index_count) {
                 throw std::invalid_argument("SubMesh index range exceeds mesh index buffer");
             }
+            mesh->submesh_bounds.push_back(compute_submesh_bounds(data, sub, mesh->local_bounds));
         }
         mesh->submeshes = data.submeshes_;
     }
@@ -197,6 +224,30 @@ void ResourceManager::destroy_texture(TextureHandle texture) {
 const Texture* ResourceManager::find_texture(TextureHandle handle) const {
     const auto it = textures_.find(handle.value_);
     return it == textures_.end() ? nullptr : it->second.get();
+}
+
+AABB compute_submesh_bounds(const MeshData& data, const SubMesh& sub, const AABB& fallback) {
+    if (sub.index_count_ == 0 || data.vertices_.empty()) {
+        return fallback;
+    }
+    const std::size_t vert_count = data.vertices_.size();
+    bool initialized             = false;
+    glm::vec3 min_p{ 0.0f };
+    glm::vec3 max_p{ 0.0f };
+    const std::size_t end = static_cast<std::size_t>(sub.index_offset_) + sub.index_count_;
+    for (std::size_t i = sub.index_offset_; i < end; ++i) {
+        const std::uint32_t vi = data.indices_[i];
+        if (vi >= vert_count) continue;
+        const glm::vec3& p = data.vertices_[vi].position;
+        if (!initialized) {
+            min_p = max_p = p;
+            initialized   = true;
+        } else {
+            min_p = glm::min(min_p, p);
+            max_p = glm::max(max_p, p);
+        }
+    }
+    return initialized ? AABB{ min_p, max_p } : fallback;
 }
 
 } // namespace vulchovy::render
