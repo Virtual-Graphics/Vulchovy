@@ -187,8 +187,12 @@ vec3 compute_world_normal() {
             vec3 T = normalize(v_tangent.xyz - N * dot(v_tangent.xyz, N));
             float sign_w = v_tangent.w < 0.0 ? -1.0 : 1.0;
             vec3 B = cross(N, T) * sign_w;
-            vec3 tangent_n = texture(u_normal_map, v_uv).xyz * 2.0 - 1.0;
-            tangent_n.xy *= u_pbr_factors.z;
+            vec3 raw_n = texture(u_normal_map, v_uv).xyz;
+            vec3 tangent_n;
+            tangent_n.xy = (raw_n.xy * 2.0 - 1.0) * u_pbr_factors.z;
+            tangent_n.z  = (raw_n.z < 0.01)
+                ? sqrt(max(1.0 - dot(tangent_n.xy, tangent_n.xy), 0.0))
+                : (raw_n.z * 2.0 - 1.0);
             N = normalize(mat3(T, B, N) * tangent_n);
         }
     }

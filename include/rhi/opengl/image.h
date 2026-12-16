@@ -18,6 +18,8 @@ struct ImageFormatInfo {
     std::uint32_t bytes_per_pixel;
     bool is_depth = false;
     bool has_stencil = false;
+    bool is_compressed = false;
+    std::uint32_t block_bytes = 0;
 };
 
 ImageFormatInfo image_format_info(ImageFormat format);

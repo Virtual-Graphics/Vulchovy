@@ -8,6 +8,19 @@
 #include <limits>
 #include <stdexcept>
 
+#ifndef GL_COMPRESSED_RGBA_S3TC_DXT1_EXT
+#define GL_COMPRESSED_RGBA_S3TC_DXT1_EXT 0x83F1
+#endif
+#ifndef GL_COMPRESSED_SRGB_ALPHA_S3TC_DXT1_EXT
+#define GL_COMPRESSED_SRGB_ALPHA_S3TC_DXT1_EXT 0x8C4D
+#endif
+#ifndef GL_COMPRESSED_RGBA_S3TC_DXT5_EXT
+#define GL_COMPRESSED_RGBA_S3TC_DXT5_EXT 0x83F3
+#endif
+#ifndef GL_COMPRESSED_SRGB_ALPHA_S3TC_DXT5_EXT
+#define GL_COMPRESSED_SRGB_ALPHA_S3TC_DXT5_EXT 0x8C4F
+#endif
+
 namespace vulchovy::rhi::gl {
 
 ImageFormatInfo image_format_info(ImageFormat format) {
@@ -38,6 +51,22 @@ ImageFormatInfo image_format_info(ImageFormat format) {
         return { GL_DEPTH24_STENCIL8, GL_DEPTH_STENCIL, GL_UNSIGNED_INT_24_8, 4, true, true };
     case ImageFormat::D32Float:
         return { GL_DEPTH_COMPONENT32F, GL_DEPTH_COMPONENT, GL_FLOAT, 4, true };
+    case ImageFormat::BC1_RGBA_UNorm:
+        return { GL_COMPRESSED_RGBA_S3TC_DXT1_EXT, 0, 0, 0, false, false, true, 8 };
+    case ImageFormat::BC1_RGBA_SRGB:
+        return { GL_COMPRESSED_SRGB_ALPHA_S3TC_DXT1_EXT, 0, 0, 0, false, false, true, 8 };
+    case ImageFormat::BC3_RGBA_UNorm:
+        return { GL_COMPRESSED_RGBA_S3TC_DXT5_EXT, 0, 0, 0, false, false, true, 16 };
+    case ImageFormat::BC3_RGBA_SRGB:
+        return { GL_COMPRESSED_SRGB_ALPHA_S3TC_DXT5_EXT, 0, 0, 0, false, false, true, 16 };
+    case ImageFormat::BC4_R_UNorm:
+        return { GL_COMPRESSED_RED_RGTC1, 0, 0, 0, false, false, true, 8 };
+    case ImageFormat::BC5_RG_UNorm:
+        return { GL_COMPRESSED_RG_RGTC2, 0, 0, 0, false, false, true, 16 };
+    case ImageFormat::BC7_RGBA_UNorm:
+        return { GL_COMPRESSED_RGBA_BPTC_UNORM, 0, 0, 0, false, false, true, 16 };
+    case ImageFormat::BC7_RGBA_SRGB:
+        return { GL_COMPRESSED_SRGB_ALPHA_BPTC_UNORM, 0, 0, 0, false, false, true, 16 };
     }
     throw std::invalid_argument("Unknown image format");
 }
@@ -66,6 +95,12 @@ bool supports_image_desc(const ImageDesc& desc, const DeviceLimits& limits) {
         return false;
     }
 
+    if (info.is_compressed &&
+        (has_usage(desc.usage, ImageUsage::ColorAttachment) ||
+         has_usage(desc.usage, ImageUsage::DepthStencilAttachment) ||
+         has_usage(desc.usage, ImageUsage::Storage))) {
+        return false;
+    }
     if ((info.is_depth && has_usage(desc.usage, ImageUsage::ColorAttachment)) ||
         (!info.is_depth && has_usage(desc.usage, ImageUsage::DepthStencilAttachment))) {
         return false;
@@ -197,6 +232,30 @@ void upload_image_data(const Image& image, const ImageUpload& upload) {
 
     const auto width = std::max(1u, desc.extent.width >> upload.mip_level);
     const auto height = std::max(1u, desc.extent.height >> upload.mip_level);
+    if (info.is_compressed) {
+        if (upload.row_pitch_bytes != 0) {
+            throw std::invalid_argument("Compressed image uploads must be tightly packed");
+        }
+        const std::size_t blocks_x       = (static_cast<std::size_t>(width) + 3u) / 4u;
+        const std::size_t blocks_y       = (static_cast<std::size_t>(height) + 3u) / 4u;
+        const std::size_t required_bytes = blocks_x * blocks_y * info.block_bytes;
+        if (upload.bytes.size() < required_bytes || required_bytes > static_cast<std::size_t>(std::numeric_limits<GLsizei>::max())) {
+            throw std::invalid_argument("Compressed image upload byte range is too small");
+        }
+        const UnpackState previous;
+        glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
+        if (desc.cube_compatible || desc.array_layers > 1) {
+            glCompressedTextureSubImage3D(image.native_texture(), static_cast<GLint>(upload.mip_level), 0, 0,
+                                          static_cast<GLint>(upload.array_layer),
+                                          static_cast<GLsizei>(width), static_cast<GLsizei>(height), 1,
+                                          info.internal_format, static_cast<GLsizei>(required_bytes), upload.bytes.data());
+        } else {
+            glCompressedTextureSubImage2D(image.native_texture(), static_cast<GLint>(upload.mip_level), 0, 0,
+                                          static_cast<GLsizei>(width), static_cast<GLsizei>(height),
+                                          info.internal_format, static_cast<GLsizei>(required_bytes), upload.bytes.data());
+        }
+        return;
+    }
     constexpr auto max_size = std::numeric_limits<std::size_t>::max();
     if (width > max_size / info.bytes_per_pixel) {
         throw std::invalid_argument("Image upload row is too large");

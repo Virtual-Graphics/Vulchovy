@@ -1,5 +1,6 @@
 #pragma once
 
+#include "render/resources/texture_data.h"
 #include "rhi/image_view.h"
 #include "rhi/sampler.h"
 
@@ -37,6 +38,8 @@ public:
                                                         .address_w = rhi::AddressMode::ClampToEdge,
                                                     },
                                                     bool generate_mipmaps = false);
+    static std::unique_ptr<Texture> create_2d(rhi::Device& device, const TextureData& data,
+                                              const rhi::SamplerDesc& sampler);
 
     Texture(std::shared_ptr<rhi::ImageView> view, std::shared_ptr<rhi::Sampler> sampler)
             : view_(std::move(view)),

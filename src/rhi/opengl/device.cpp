@@ -165,9 +165,9 @@ void Device::generate_mipmaps(rhi::Image& image) {
     if (&native_image.device() != this)
         throw std::invalid_argument("Image belongs to another device");
     const auto& desc = native_image.desc();
-    if (is_depth_format(desc.format) || !has_usage(desc.usage, ImageUsage::Sampled) ||
+    if (is_depth_format(desc.format) || is_compressed_format(desc.format) || !has_usage(desc.usage, ImageUsage::Sampled) ||
         !has_usage(desc.usage, ImageUsage::TransferDestination)) {
-        throw std::invalid_argument("Mipmap generation requires a sampled color transfer-destination image");
+        throw std::invalid_argument("Mipmap generation requires an uncompressed sampled color transfer-destination image");
     }
     if (desc.mip_levels > 1) {
         glGenerateTextureMipmap(native_image.native_texture());

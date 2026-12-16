@@ -23,10 +23,51 @@ enum class ImageFormat {
     R32UInt,
     D24UNormS8UInt,
     D32Float,
+    BC1_RGBA_UNorm,
+    BC1_RGBA_SRGB,
+    BC3_RGBA_UNorm,
+    BC3_RGBA_SRGB,
+    BC4_R_UNorm,
+    BC5_RG_UNorm,
+    BC7_RGBA_UNorm,
+    BC7_RGBA_SRGB,
 };
 
 constexpr bool is_depth_format(ImageFormat format) noexcept {
     return format == ImageFormat::D24UNormS8UInt || format == ImageFormat::D32Float;
+}
+
+constexpr bool is_compressed_format(ImageFormat format) noexcept {
+    switch (format) {
+        case ImageFormat::BC1_RGBA_UNorm:
+        case ImageFormat::BC1_RGBA_SRGB:
+        case ImageFormat::BC3_RGBA_UNorm:
+        case ImageFormat::BC3_RGBA_SRGB:
+        case ImageFormat::BC4_R_UNorm:
+        case ImageFormat::BC5_RG_UNorm:
+        case ImageFormat::BC7_RGBA_UNorm:
+        case ImageFormat::BC7_RGBA_SRGB:
+            return true;
+        default:
+            return false;
+    }
+}
+
+constexpr std::uint32_t compressed_block_bytes(ImageFormat format) noexcept {
+    switch (format) {
+        case ImageFormat::BC1_RGBA_UNorm:
+        case ImageFormat::BC1_RGBA_SRGB:
+        case ImageFormat::BC4_R_UNorm:
+            return 8u;
+        case ImageFormat::BC3_RGBA_UNorm:
+        case ImageFormat::BC3_RGBA_SRGB:
+        case ImageFormat::BC5_RG_UNorm:
+        case ImageFormat::BC7_RGBA_UNorm:
+        case ImageFormat::BC7_RGBA_SRGB:
+            return 16u;
+        default:
+            return 0u;
+    }
 }
 
 constexpr bool is_uint_format(ImageFormat format) noexcept {
