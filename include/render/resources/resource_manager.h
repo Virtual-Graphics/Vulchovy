@@ -40,8 +40,13 @@ public:
     void destroy_texture(TextureHandle handle);
     const Texture* find_texture(TextureHandle handle) const;
 
+    const Texture& default_white_texture() const { return *default_white_; }
+    const Texture& default_flat_normal_texture() const { return *default_flat_normal_; }
+
 private:
     rhi::Device& device_;
+    std::unique_ptr<Texture> default_white_;
+    std::unique_ptr<Texture> default_flat_normal_;
     std::unordered_map<std::uint64_t, std::unique_ptr<MeshGPU>> meshes_;
     std::unordered_map<std::uint64_t, Material> materials_;
     std::unordered_map<std::uint64_t, std::unique_ptr<Texture>> textures_;

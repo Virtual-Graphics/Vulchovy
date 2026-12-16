@@ -18,18 +18,25 @@ struct alignas(16) CameraUBO {
 struct alignas(16) PerDrawUBO {
     glm::mat4 model;
     glm::mat4 normal_matrix;
-    glm::vec4 albedo_ao;
-    glm::vec4 metallic_rough;
-    glm::vec4 emissive;
+    glm::vec4 base_color_factor;
+    glm::vec4 pbr_factors;
+    glm::vec4 emissive_alpha;
+    glm::vec4 flags;
 };
 
-constexpr std::uint32_t kCameraBinding  = 0;
-constexpr std::uint32_t kPerDrawBinding = 1;
+constexpr std::uint32_t kCameraBinding         = 0;
+constexpr std::uint32_t kPerDrawBinding        = 1;
+constexpr std::uint32_t kBaseColorSlot         = 0;
+constexpr std::uint32_t kMetallicRoughnessSlot = 1;
+constexpr std::uint32_t kNormalSlot            = 2;
+constexpr std::uint32_t kOcclusionSlot         = 3;
+constexpr std::uint32_t kEmissiveSlot          = 4;
 
 } // namespace
 
 GBufferPass::GBufferPass(rhi::Device&) {
     pipeline_desc_.vertex_layout = mesh_vertex_layout();
+    pipeline_desc_.cull_mode     = rhi::CullMode::Back;
     pipeline_desc_.depth         = { .test = true, .write = true };
     set_shaders(shaders::gbuffer_vert, shaders::gbuffer_frag);
 }
@@ -54,7 +61,7 @@ void GBufferPass::add_to_graph(fg::FrameGraph& graph, fg::Blackboard& blackboard
                 .extent = extent,
             });
             gbuffer.albedo = builder.create_image("GBufferAlbedo", {
-                .format = rhi::ImageFormat::RGBA8UNorm,
+                .format = rhi::ImageFormat::RGBA16Float,
                 .extent = extent,
             });
             gbuffer.material = builder.create_image("GBufferMaterial", {
@@ -79,7 +86,6 @@ void GBufferPass::add_to_graph(fg::FrameGraph& graph, fg::Blackboard& blackboard
         },
         [this, scene](const PassData&, const fg::Resources& res, RenderContext& ctx) {
             auto& cmd = ctx.commands();
-            cmd.bind_pipeline(get_or_create_pipeline(ctx.device(), res.attachment_formats()));
 
             const auto& render_data = scene->data;
             ctx.push_uniform(kCameraBinding, CameraUBO{
@@ -87,15 +93,37 @@ void GBufferPass::add_to_graph(fg::FrameGraph& graph, fg::Blackboard& blackboard
                 glm::vec4(render_data.camera_.position_, 1.0f),
             });
 
+            const auto formats = res.attachment_formats();
             for (const auto& m : scene->meshes) {
+                if (m.material.alpha_mode_ == AlphaMode::Blend) continue;
+
+                const auto cull = m.material.double_sided_ ? rhi::CullMode::None : rhi::CullMode::Back;
+                cmd.bind_pipeline(get_or_create_pipeline(ctx.device(), formats, cull));
+
+                cmd.bind_sampled_image(kBaseColorSlot, m.material.base_color_texture_->view(),
+                                       m.material.base_color_texture_->sampler());
+                cmd.bind_sampled_image(kMetallicRoughnessSlot, m.material.metallic_roughness_texture_->view(),
+                                       m.material.metallic_roughness_texture_->sampler());
+                cmd.bind_sampled_image(kNormalSlot, m.material.normal_texture_->view(),
+                                       m.material.normal_texture_->sampler());
+                cmd.bind_sampled_image(kOcclusionSlot, m.material.occlusion_texture_->view(),
+                                       m.material.occlusion_texture_->sampler());
+                cmd.bind_sampled_image(kEmissiveSlot, m.material.emissive_texture_->view(),
+                                       m.material.emissive_texture_->sampler());
+
                 ctx.push_uniform(kPerDrawBinding, PerDrawUBO{
-                    m.world_transform,
-                    glm::mat4(glm::transpose(glm::inverse(glm::mat3(m.world_transform)))),
-                    glm::vec4(m.material->albedo_, m.material->ao_),
-                    glm::vec4(m.material->metallic_, m.material->roughness_, 0.0f, 0.0f),
-                    glm::vec4(m.material->emissive_, 0.0f),
+                    .model             = m.world_transform,
+                    .normal_matrix     = glm::mat4(glm::transpose(glm::inverse(glm::mat3(m.world_transform)))),
+                    .base_color_factor = m.material.base_color_factor_,
+                    .pbr_factors       = glm::vec4(m.material.metallic_factor_, m.material.roughness_factor_,
+                                                   m.material.normal_scale_, m.material.occlusion_strength_),
+                    .emissive_alpha    = glm::vec4(m.material.emissive_factor_, m.material.alpha_cutoff_),
+                    .flags             = glm::vec4(m.material.alpha_mode_ == AlphaMode::Mask ? 1.0f : 0.0f,
+                                                   m.material.double_sided_ ? 1.0f : 0.0f,
+                                                   m.material.has_normal_map_ ? 1.0f : 0.0f,
+                                                   0.0f),
                 });
-                draw_mesh(cmd, *m.mesh);
+                draw_mesh(cmd, *m.mesh, m.index_offset, m.index_count);
             }
         });
 

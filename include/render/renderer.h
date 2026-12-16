@@ -13,6 +13,7 @@
 #include "render/passes/skybox_pass.h"
 #include "render/passes/sprite_pass.h"
 #include "render/passes/tone_mapping_pass.h"
+#include "render/passes/transparent_pass.h"
 #include "render/render_blackboard.h"
 #include "render/render_data.h"
 #include "render/render_target.h"
@@ -92,6 +93,7 @@ private:
     GBufferPass          gbuffer_pass_;
     DeferredLightingPass deferred_lighting_pass_;
     SkyboxPass           skybox_pass_;
+    TransparentPass      transparent_pass_;
     SpritePass           sprite_pass_;
     BloomPass            bloom_pass_;
     ToneMappingPass      tone_mapping_pass_;

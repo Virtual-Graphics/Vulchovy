@@ -6,6 +6,8 @@ namespace vulchovy::render::shaders {
 inline constexpr char gbuffer_vert[] = R"vulcal_glsl(@GBUFFER_VERT@)vulcal_glsl";
 inline constexpr char gbuffer_frag[] = R"vulcal_glsl(@GBUFFER_FRAG@)vulcal_glsl";
 inline constexpr char deferred_lighting_frag[] = R"vulcal_glsl(@DEFERRED_LIGHTING_FRAG@)vulcal_glsl";
+inline constexpr char transparent_vert[] = R"vulcal_glsl(@TRANSPARENT_VERT@)vulcal_glsl";
+inline constexpr char transparent_frag[] = R"vulcal_glsl(@TRANSPARENT_FRAG@)vulcal_glsl";
 inline constexpr char shadow_vert[] = R"vulcal_glsl(@SHADOW_VERT@)vulcal_glsl";
 inline constexpr char shadow_frag[] = R"vulcal_glsl(@SHADOW_FRAG@)vulcal_glsl";
 inline constexpr char sprite_vert[] = R"vulcal_glsl(@SPRITE_VERT@)vulcal_glsl";

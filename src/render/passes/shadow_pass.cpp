@@ -27,16 +27,23 @@ glm::mat4 light_view_projection(const DirectionalLight& light) {
     return projection * view;
 }
 
-struct alignas(16) ShadowSceneUBO   { glm::mat4 light_view_proj; };
-struct alignas(16) ShadowPerDrawUBO { glm::mat4 model; };
+struct alignas(16) ShadowSceneUBO {
+    glm::mat4 light_view_proj;
+};
+struct alignas(16) ShadowPerDrawUBO {
+    glm::mat4 model;
+    glm::vec4 alpha_params; // x = is_mask, y = alpha_cutoff, z = base_color_alpha
+};
 
 constexpr std::uint32_t kSceneBinding   = 0;
 constexpr std::uint32_t kPerDrawBinding = 1;
+constexpr std::uint32_t kBaseColorSlot  = 0;
 
 } // namespace
 
 ShadowPass::ShadowPass(rhi::Device& /*device*/) {
     pipeline_desc_.vertex_layout  = mesh_vertex_layout();
+    pipeline_desc_.cull_mode      = rhi::CullMode::Back;
     pipeline_desc_.depth          = { .test = true, .write = true };
     pipeline_desc_.polygon_offset = { .enabled = true, .factor = 2.0f, .units = 4.0f };
     set_shaders(shaders::shadow_vert, shaders::shadow_frag);
@@ -75,12 +82,24 @@ void ShadowPass::add_to_graph(fg::FrameGraph& graph, fg::Blackboard& blackboard,
         },
         [this, scene](const PassData& data, const fg::Resources& res, RenderContext& ctx) {
             auto& cmd = ctx.commands();
-            cmd.bind_pipeline(get_or_create_pipeline(ctx.device(), res.attachment_formats()));
+            const auto formats = res.attachment_formats();
             ctx.push_uniform(kSceneBinding, ShadowSceneUBO{ data.light_view_proj });
 
             for (const auto& m : scene->meshes) {
-                ctx.push_uniform(kPerDrawBinding, ShadowPerDrawUBO{ m.world_transform });
-                draw_mesh(cmd, *m.mesh);
+                if (m.material.alpha_mode_ == AlphaMode::Blend) continue;
+
+                const auto cull = m.material.double_sided_ ? rhi::CullMode::None : rhi::CullMode::Back;
+                cmd.bind_pipeline(get_or_create_pipeline(ctx.device(), formats, cull));
+                cmd.bind_sampled_image(kBaseColorSlot, m.material.base_color_texture_->view(),
+                                       m.material.base_color_texture_->sampler());
+                ctx.push_uniform(kPerDrawBinding, ShadowPerDrawUBO{
+                    m.world_transform,
+                    glm::vec4(m.material.alpha_mode_ == AlphaMode::Mask ? 1.0f : 0.0f,
+                              m.material.alpha_cutoff_,
+                              m.material.base_color_factor_.a,
+                              0.0f),
+                });
+                draw_mesh(cmd, *m.mesh, m.index_offset, m.index_count);
             }
         });
 }

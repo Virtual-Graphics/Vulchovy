@@ -38,6 +38,11 @@ std::unique_ptr<Texture> Texture::create_rgba8_2d(rhi::Device& device, std::uint
     return create_2d_texture(device, width, height, rhi::ImageFormat::RGBA8UNorm, 4, std::as_bytes(pixels), sampler);
 }
 
+std::unique_ptr<Texture> Texture::create_rgba8_srgb_2d(rhi::Device& device, std::uint32_t width, std::uint32_t height,
+                                                       std::span<const std::uint8_t> pixels, const rhi::SamplerDesc& sampler) {
+    return create_2d_texture(device, width, height, rhi::ImageFormat::RGBA8SRGB, 4, std::as_bytes(pixels), sampler);
+}
+
 std::unique_ptr<Texture> Texture::create_rgba32f_2d(rhi::Device& device, std::uint32_t width, std::uint32_t height,
                                                     std::span<const std::byte> bytes, const rhi::SamplerDesc& sampler) {
     return create_2d_texture(device, width, height, rhi::ImageFormat::RGBA32Float, 16, bytes, sampler);

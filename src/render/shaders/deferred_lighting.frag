@@ -115,7 +115,7 @@ void main() {
     vec3 world_pos = pos_mask.xyz;
     vec3 N = normalize(texture(g_normal, v_uv).xyz);
     vec4 albedo_ao = texture(g_albedo_ao, v_uv);
-    vec3 albedo = pow(max(albedo_ao.rgb, vec3(0.0)), vec3(2.2));
+    vec3 albedo = max(albedo_ao.rgb, vec3(0.0));
     float ao = albedo_ao.a;
     vec2 mat_data = texture(g_material, v_uv).rg;
     float metallic = clamp(mat_data.x, 0.0, 1.0);

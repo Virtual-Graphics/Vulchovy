@@ -18,7 +18,6 @@ void main() {
     uv = mix(u_uv_rect.xy, u_uv_rect.zw, uv);
 
     vec4 texel = texture(u_texture, uv);
-    vec3 linear_texel = pow(max(texel.rgb, vec3(0.0)), vec3(2.2));
     vec3 linear_tint  = pow(max(u_color.rgb, vec3(0.0)), vec3(2.2));
-    f_color = vec4(linear_texel * linear_tint, texel.a * u_color.a);
+    f_color = vec4(texel.rgb * linear_tint, texel.a * u_color.a);
 }

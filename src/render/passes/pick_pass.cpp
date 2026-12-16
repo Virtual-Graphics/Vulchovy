@@ -123,14 +123,16 @@ void PickPass::add_to_graph(fg::FrameGraph& graph, fg::Blackboard& blackboard,
             });
 
             if (!scene->meshes.empty()) {
-                cmd.bind_pipeline(mesh_stage_.pipeline(ctx.device(), res.attachment_formats()));
+                const auto formats = res.attachment_formats();
                 for (const auto& m : scene->meshes) {
                     if (m.entity_id == 0) continue;
+                    const auto cull = m.material.double_sided_ ? rhi::CullMode::None : rhi::CullMode::Back;
+                    cmd.bind_pipeline(mesh_stage_.pipeline(ctx.device(), formats, cull));
                     ctx.push_uniform(kPerDrawBinding, MeshPickPerDrawUBO{
                         m.world_transform,
                         glm::uvec4(m.entity_id, 0u, 0u, 0u),
                     });
-                    MeshStage::draw(cmd, *m.mesh);
+                    MeshStage::draw(cmd, *m.mesh, m.index_offset, m.index_count);
                 }
             }
 

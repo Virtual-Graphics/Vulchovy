@@ -2,6 +2,7 @@
 
 #include "render/frame_graph/frame_graph.h"
 #include "render/render_data.h"
+#include "render/resources/material.h"
 #include "render/resources/texture.h"
 #include "rhi/command_buffer.h"
 #include "rhi/device.h"
@@ -16,14 +17,35 @@
 namespace vulchovy::render {
 
 struct MeshGPU;
-struct Material;
 
-// Resolved mesh draw: GPU resource pointers ready for recording.
+struct ResolvedMaterial {
+    glm::vec4 base_color_factor_{ 0.9f, 0.9f, 0.9f, 1.0f };
+    float     metallic_factor_    = 0.0f;
+    float     roughness_factor_   = 0.5f;
+    float     normal_scale_       = 1.0f;
+    float     occlusion_strength_ = 1.0f;
+    glm::vec3 emissive_factor_{ 0.0f };
+    AlphaMode alpha_mode_         = AlphaMode::Opaque;
+    float     alpha_cutoff_       = 0.5f;
+    bool      double_sided_       = false;
+    bool      has_normal_map_     = false;
+
+    const Texture* base_color_texture_         = nullptr;
+    const Texture* metallic_roughness_texture_ = nullptr;
+    const Texture* normal_texture_             = nullptr;
+    const Texture* occlusion_texture_          = nullptr;
+    const Texture* emissive_texture_           = nullptr;
+};
+
+// Resolved mesh submesh draw: GPU resource pointers ready for recording.
 struct MeshDraw {
-    const MeshGPU*  mesh;
-    const Material* material;
-    glm::mat4       world_transform;
-    std::uint32_t   entity_id = 0;
+    const MeshGPU*   mesh         = nullptr;
+    std::uint32_t    index_offset = 0;
+    std::uint32_t    index_count  = 0;
+    ResolvedMaterial material;
+    glm::mat4        world_transform{ 1.0f };
+    glm::vec3        world_center{ 0.0f };
+    std::uint32_t    entity_id    = 0;
 };
 
 // Resolved sprite draw: texture pointer (null = pass white fallback) + display params.
@@ -63,12 +85,21 @@ protected:
 
     void set_shaders(const char* vertex_source, const char* fragment_source);
     rhi::GraphicsPipeline& get_or_create_pipeline(rhi::Device& device, const rhi::AttachmentFormats& formats);
+    rhi::GraphicsPipeline& get_or_create_pipeline(rhi::Device& device, const rhi::AttachmentFormats& formats,
+                                                  rhi::CullMode cull_mode);
     static void draw_mesh(rhi::CommandBuffer& commands, const MeshGPU& mesh);
+    static void draw_mesh(rhi::CommandBuffer& commands, const MeshGPU& mesh,
+                          std::uint32_t index_offset, std::uint32_t index_count);
 
     rhi::GraphicsPipelineDesc pipeline_desc_;
 
 private:
-    std::vector<std::pair<rhi::AttachmentFormats, std::shared_ptr<rhi::GraphicsPipeline>>> pipeline_cache_;
+    struct PipelineKey {
+        rhi::AttachmentFormats formats;
+        rhi::CullMode          cull_mode;
+        bool operator==(const PipelineKey&) const = default;
+    };
+    std::vector<std::pair<PipelineKey, std::shared_ptr<rhi::GraphicsPipeline>>> pipeline_cache_;
 };
 
 } // namespace vulchovy::render

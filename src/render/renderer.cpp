@@ -1,6 +1,7 @@
 #include "render/renderer.h"
 
 #include "render/render_context.h"
+#include "render/resources/mesh_gpu.h"
 #include "render/resources/texture.h"
 #include "rhi/device.h"
 #include "rhi/log.h"
@@ -11,6 +12,38 @@
 
 namespace vulchovy::render {
 namespace {
+
+const Texture* resolve_texture_or_default(const ResourceManager& resources, TextureHandle handle, const Texture& fallback) {
+    if (handle.value_ == 0) return &fallback;
+    const auto* tex = resources.find_texture(handle);
+    if (!tex) {
+        rhi::log::error("Material references an invalid texture: {}", handle.value_);
+        throw std::invalid_argument("Material references an invalid texture");
+    }
+    return tex;
+}
+
+ResolvedMaterial resolve_material(const ResourceManager& resources, const Material& mat) {
+    const auto& white = resources.default_white_texture();
+    const auto& flat  = resources.default_flat_normal_texture();
+    return ResolvedMaterial{
+        .base_color_factor_          = mat.base_color_factor_,
+        .metallic_factor_            = mat.metallic_factor_,
+        .roughness_factor_           = mat.roughness_factor_,
+        .normal_scale_               = mat.normal_scale_,
+        .occlusion_strength_         = mat.occlusion_strength_,
+        .emissive_factor_            = mat.emissive_factor_,
+        .alpha_mode_                 = mat.alpha_mode_,
+        .alpha_cutoff_               = mat.alpha_cutoff_,
+        .double_sided_               = mat.double_sided_,
+        .has_normal_map_             = mat.normal_texture_.value_ != 0,
+        .base_color_texture_         = resolve_texture_or_default(resources, mat.base_color_texture_, white),
+        .metallic_roughness_texture_ = resolve_texture_or_default(resources, mat.metallic_roughness_texture_, white),
+        .normal_texture_             = resolve_texture_or_default(resources, mat.normal_texture_, flat),
+        .occlusion_texture_          = resolve_texture_or_default(resources, mat.occlusion_texture_, white),
+        .emissive_texture_           = resolve_texture_or_default(resources, mat.emissive_texture_, white),
+    };
+}
 
 std::shared_ptr<const ResolvedScene> resolve_scene(const ResourceManager& resources, const RenderData& data) {
     auto resolved  = std::make_shared<ResolvedScene>();
@@ -27,13 +60,30 @@ std::shared_ptr<const ResolvedScene> resolve_scene(const ResourceManager& resour
     resolved->meshes.reserve(data.meshes_.size());
     for (const auto& m : data.meshes_) {
         const auto* mesh = resources.find_mesh(m.mesh_);
-        const auto* mat  = resources.find_material(m.material_);
-        if (!mesh || !mat) {
-            rhi::log::error("Render item references an invalid resource (mesh: {}, material: {})",
-                            m.mesh_.value_, m.material_.value_);
+        if (!mesh || m.materials_.empty()) {
+            rhi::log::error("Render item references an invalid resource (mesh: {}, materials: {})",
+                            m.mesh_.value_, m.materials_.size());
             throw std::invalid_argument("Render item references an invalid resource");
         }
-        resolved->meshes.push_back({ mesh, mat, m.world_transform_, m.entity_id_ });
+        const glm::vec3 world_center = glm::vec3(m.world_transform_ * glm::vec4(mesh->bounds_center, 1.0f));
+        for (const auto& sub : mesh->submeshes) {
+            const std::size_t slot = sub.material_slot_ < m.materials_.size() ? sub.material_slot_ : 0u;
+            const auto mat_handle  = m.materials_[slot];
+            const auto* mat        = resources.find_material(mat_handle);
+            if (!mat) {
+                rhi::log::error("Render item references an invalid material: {}", mat_handle.value_);
+                throw std::invalid_argument("Render item references an invalid resource");
+            }
+            resolved->meshes.push_back(MeshDraw{
+                .mesh            = mesh,
+                .index_offset    = sub.index_offset_,
+                .index_count     = sub.index_count_,
+                .material        = resolve_material(resources, *mat),
+                .world_transform = m.world_transform_,
+                .world_center    = world_center,
+                .entity_id       = m.entity_id_,
+            });
+        }
     }
 
     resolved->sprites.reserve(data.sprites_.size());
@@ -75,6 +125,7 @@ Renderer::Renderer(rhi::Device& device)
       gbuffer_pass_(device),
       deferred_lighting_pass_(device),
       skybox_pass_(device),
+      transparent_pass_(device),
       sprite_pass_(device),
       bloom_pass_(device),
       tone_mapping_pass_(device),
@@ -153,6 +204,7 @@ void Renderer::add_scene_passes(fg::FrameGraph& graph, fg::Blackboard& blackboar
     gbuffer_pass_.add_to_graph(graph, blackboard, resolved);
     deferred_lighting_pass_.add_to_graph(graph, blackboard, resolved);
     skybox_pass_.add_to_graph(graph, blackboard, resolved);
+    transparent_pass_.add_to_graph(graph, blackboard, resolved);
     sprite_pass_.add_to_graph(graph, blackboard, resolved);
     blackboard.set<MainTargetData>(output_target);
 

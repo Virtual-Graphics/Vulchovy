@@ -49,11 +49,12 @@ struct Environment {
 };
 
 // A single mesh draw: transform + GPU resource handles.
+// materials_ maps SubMesh::material_slot_ -> MaterialHandle (falls back to materials_[0] if slot is out of range).
 struct MeshItem {
-    MeshHandle     mesh_;
-    MaterialHandle material_;
-    glm::mat4      world_transform_{ 1.0f };
-    std::uint32_t  entity_id_ = 0;
+    MeshHandle                  mesh_;
+    std::vector<MaterialHandle> materials_;
+    glm::mat4                   world_transform_{ 1.0f };
+    std::uint32_t               entity_id_ = 0;
 };
 
 // A single sprite draw: texture + display parameters + sort order.

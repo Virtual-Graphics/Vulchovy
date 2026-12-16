@@ -38,6 +38,7 @@ VertexAttributeFormat vertex_attribute_format(VertexFormat format) {
     switch (format) {
     case VertexFormat::Float32x2: return { 2, GL_FLOAT, GL_FALSE, 2 * sizeof(float) };
     case VertexFormat::Float32x3: return { 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float) };
+    case VertexFormat::Float32x4: return { 4, GL_FLOAT, GL_FALSE, 4 * sizeof(float) };
     case VertexFormat::UNorm8x4:  return { 4, GL_UNSIGNED_BYTE, GL_TRUE, 4 * sizeof(std::uint8_t) };
     }
     throw std::invalid_argument("Unsupported vertex format");

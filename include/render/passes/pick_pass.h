@@ -31,10 +31,14 @@ private:
         const char* name() const override { return "PickMeshStage"; }
         void add_to_graph(fg::FrameGraph&, fg::Blackboard&,
                           const std::shared_ptr<const ResolvedScene>&) override {}
-        rhi::GraphicsPipeline& pipeline(rhi::Device& device, const rhi::AttachmentFormats& formats) {
-            return get_or_create_pipeline(device, formats);
+        rhi::GraphicsPipeline& pipeline(rhi::Device& device, const rhi::AttachmentFormats& formats,
+                                        rhi::CullMode cull_mode) {
+            return get_or_create_pipeline(device, formats, cull_mode);
         }
-        static void draw(rhi::CommandBuffer& cmd, const MeshGPU& mesh) { draw_mesh(cmd, mesh); }
+        static void draw(rhi::CommandBuffer& cmd, const MeshGPU& mesh,
+                         std::uint32_t index_offset, std::uint32_t index_count) {
+            draw_mesh(cmd, mesh, index_offset, index_count);
+        }
     };
 
     class SpriteStage final : public Pass {

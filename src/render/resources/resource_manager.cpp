@@ -19,9 +19,45 @@ std::uint64_t next_resource_id() {
     return next.fetch_add(1, std::memory_order_relaxed);
 }
 
+rhi::AddressMode to_address_mode(TextureWrap wrap) {
+    switch (wrap) {
+        case TextureWrap::Repeat:         return rhi::AddressMode::Repeat;
+        case TextureWrap::MirroredRepeat: return rhi::AddressMode::MirroredRepeat;
+        case TextureWrap::ClampToEdge:    return rhi::AddressMode::ClampToEdge;
+    }
+    return rhi::AddressMode::Repeat;
+}
+
+rhi::Filter to_filter(TextureFilter filter) {
+    switch (filter) {
+        case TextureFilter::Nearest: return rhi::Filter::Nearest;
+        case TextureFilter::Linear:  return rhi::Filter::Linear;
+    }
+    return rhi::Filter::Linear;
+}
+
+glm::vec3 compute_bounds_center(const MeshData& data) {
+    if (data.bounds_min_ != data.bounds_max_) {
+        return 0.5f * (data.bounds_min_ + data.bounds_max_);
+    }
+    if (data.vertices_.empty()) return glm::vec3{ 0.0f };
+    glm::vec3 min_p = data.vertices_[0].position;
+    glm::vec3 max_p = data.vertices_[0].position;
+    for (const auto& v : data.vertices_) {
+        min_p = glm::min(min_p, v.position);
+        max_p = glm::max(max_p, v.position);
+    }
+    return 0.5f * (min_p + max_p);
+}
+
 } // namespace
 
-ResourceManager::ResourceManager(rhi::Device& device) : device_(device) {}
+ResourceManager::ResourceManager(rhi::Device& device) : device_(device) {
+    const std::uint8_t white[4]{ 255, 255, 255, 255 };
+    const std::uint8_t flat_normal[4]{ 128, 128, 255, 255 };
+    default_white_       = Texture::create_rgba8_2d(device_, 1, 1, white);
+    default_flat_normal_ = Texture::create_rgba8_2d(device_, 1, 1, flat_normal);
+}
 
 ResourceManager::~ResourceManager() {
     rhi::log::debug("ResourceManager: releasing GPU cache ({} meshes, {} materials, {} textures)", meshes_.size(), materials_.size(),
@@ -47,7 +83,20 @@ MeshHandle ResourceManager::create_mesh(const MeshData& data) {
         mesh->indices = device_.create_buffer({ .size_bytes = indices.size(), .usage = rhi::BufferUsage::Index });
         device_.upload_buffer(*mesh->indices, indices);
     }
-    mesh->index_count = static_cast<std::uint32_t>(data.indices_.size());
+    mesh->index_count   = static_cast<std::uint32_t>(data.indices_.size());
+    mesh->bounds_center = compute_bounds_center(data);
+    if (data.submeshes_.empty()) {
+        if (mesh->index_count > 0) {
+            mesh->submeshes.push_back(SubMesh{ 0, mesh->index_count, 0 });
+        }
+    } else {
+        for (const auto& sub : data.submeshes_) {
+            if (static_cast<std::uint64_t>(sub.index_offset_) + sub.index_count_ > mesh->index_count) {
+                throw std::invalid_argument("SubMesh index range exceeds mesh index buffer");
+            }
+        }
+        mesh->submeshes = data.submeshes_;
+    }
     MeshHandle handle{ next_resource_id() };
     meshes_.emplace(handle.value_, std::move(mesh));
     rhi::log::debug("Created mesh {} ({} vertices, {} indices)", handle.value_, data.vertices_.size(), data.indices_.size());
@@ -98,14 +147,24 @@ const Material* ResourceManager::find_material(MaterialHandle handle) const {
 }
 
 TextureHandle ResourceManager::create_texture(const TextureData& texture) {
+    const rhi::SamplerDesc sampler{
+        .min_filter = to_filter(texture.min_filter_),
+        .mag_filter = to_filter(texture.mag_filter_),
+        .address_u  = to_address_mode(texture.wrap_u_),
+        .address_v  = to_address_mode(texture.wrap_v_),
+        .address_w  = rhi::AddressMode::ClampToEdge,
+    };
     std::unique_ptr<Texture> gpu_texture;
     switch (texture.format_) {
-    case TextureFormat::RGBA8:
-        gpu_texture = Texture::create_rgba8_2d(device_, texture.width_, texture.height_, texture.pixels_);
+    case TextureFormat::RGBA8_UNORM:
+        gpu_texture = Texture::create_rgba8_2d(device_, texture.width_, texture.height_, texture.pixels_, sampler);
+        break;
+    case TextureFormat::RGBA8_SRGB:
+        gpu_texture = Texture::create_rgba8_srgb_2d(device_, texture.width_, texture.height_, texture.pixels_, sampler);
         break;
     case TextureFormat::RGBA32Float:
         gpu_texture = Texture::create_rgba32f_2d(device_, texture.width_, texture.height_,
-                                                 std::as_bytes(std::span{ texture.pixels_ }));
+                                                 std::as_bytes(std::span{ texture.pixels_ }), sampler);
         break;
     default:
         throw std::invalid_argument("Unsupported texture format");
