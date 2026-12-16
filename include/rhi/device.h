@@ -24,6 +24,7 @@ struct DeviceLimits {
     // Uniform buffer 绑定的 offset 必须是该值（2 的幂）的整数倍。
     std::uint32_t uniform_buffer_offset_alignment = 0;
     float max_sampler_anisotropy = 1.0f;
+    std::uint32_t max_array_texture_layers = 256;
 };
 
 // A device and its current graphics context outlive all resources and renderers.

@@ -50,7 +50,7 @@ bool supports_image_desc(const ImageDesc& desc, const DeviceLimits& limits) {
     const auto size_limit = std::min(limits.max_texture_size, static_cast<std::uint32_t>(std::numeric_limits<GLsizei>::max()));
     const bool valid_layers = desc.cube_compatible
         ? (desc.array_layers == 6 && desc.extent.width == desc.extent.height)
-        : (desc.array_layers == 1);
+        : (desc.array_layers >= 1 && desc.array_layers <= limits.max_array_texture_layers);
     if (desc.dimension != ImageDimension::D2 || desc.extent.width == 0 || desc.extent.height == 0 || desc.extent.depth != 1 ||
         desc.extent.width > size_limit || desc.extent.height > size_limit ||
         !valid_layers || desc.samples != 1 ||
@@ -78,7 +78,9 @@ bool supports_image_desc(const ImageDesc& desc, const DeviceLimits& limits) {
         return false;
     }
 
-    const GLenum target = desc.cube_compatible ? GL_TEXTURE_CUBE_MAP : GL_TEXTURE_2D;
+    const GLenum target = desc.cube_compatible
+        ? GL_TEXTURE_CUBE_MAP
+        : (desc.array_layers > 1 ? GL_TEXTURE_2D_ARRAY : GL_TEXTURE_2D);
     GLint supported = GL_FALSE;
     glGetInternalformativ(target, info.internal_format, GL_INTERNALFORMAT_SUPPORTED, 1, &supported);
     if (supported != GL_TRUE) {
@@ -121,13 +123,21 @@ Image::Image(const rhi::Device& device, const ImageDesc& desc)
     }
 
     const auto info = image_format_info(desc.format);
-    const GLenum target = desc.cube_compatible ? GL_TEXTURE_CUBE_MAP : GL_TEXTURE_2D;
+    const GLenum target = desc.cube_compatible
+        ? GL_TEXTURE_CUBE_MAP
+        : (desc.array_layers > 1 ? GL_TEXTURE_2D_ARRAY : GL_TEXTURE_2D);
     glCreateTextures(target, 1, &id_);
     if (!id_) {
         throw std::runtime_error("Could not create OpenGL image");
     }
-    glTextureStorage2D(id_, static_cast<GLsizei>(desc.mip_levels), info.internal_format,
-                       static_cast<GLsizei>(desc.extent.width), static_cast<GLsizei>(desc.extent.height));
+    if (target == GL_TEXTURE_2D_ARRAY) {
+        glTextureStorage3D(id_, static_cast<GLsizei>(desc.mip_levels), info.internal_format,
+                           static_cast<GLsizei>(desc.extent.width), static_cast<GLsizei>(desc.extent.height),
+                           static_cast<GLsizei>(desc.array_layers));
+    } else {
+        glTextureStorage2D(id_, static_cast<GLsizei>(desc.mip_levels), info.internal_format,
+                           static_cast<GLsizei>(desc.extent.width), static_cast<GLsizei>(desc.extent.height));
+    }
     
     GLint levels = 0;
     glGetTextureParameteriv(id_, GL_TEXTURE_IMMUTABLE_LEVELS, &levels);
@@ -214,7 +224,7 @@ void upload_image_data(const Image& image, const ImageUpload& upload) {
     glPixelStorei(GL_UNPACK_SKIP_IMAGES, 0);
     glPixelStorei(GL_UNPACK_SWAP_BYTES, GL_FALSE);
     glPixelStorei(GL_UNPACK_LSB_FIRST, GL_FALSE);
-    if (desc.cube_compatible) {
+    if (desc.cube_compatible || desc.array_layers > 1) {
         glTextureSubImage3D(image.native_texture(), static_cast<GLint>(upload.mip_level), 0, 0,
                             static_cast<GLint>(upload.array_layer),
                             static_cast<GLsizei>(width), static_cast<GLsizei>(height), 1,

@@ -1,10 +1,13 @@
 #pragma once
 
 #include "render/frame_graph/frame_graph.h"
+#include "render/render_data.h"
 #include "render/render_target.h"
 
+#include <array>
 #include <cstdint>
 #include <glm/mat4x4.hpp>
+#include <glm/vec4.hpp>
 #include <string>
 #include <string_view>
 
@@ -20,8 +23,10 @@ struct MainTargetData {
 };
 
 struct ShadowData {
-    fg::ImageHandle shadow_map;
-    glm::mat4       light_view_proj{ 1.0f };
+    fg::ImageHandle                            shadow_map;
+    std::array<glm::mat4, kShadowCascadeCount> cascade_view_proj{};
+    glm::vec4                                  cascade_splits{ 0.0f };
+    glm::vec4                                  cascade_texel_sizes{ 0.0f };
 };
 
 struct GBufferData {

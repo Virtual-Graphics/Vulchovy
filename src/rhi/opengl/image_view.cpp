@@ -13,6 +13,12 @@ void validate_view(const Image& image, const ImageViewDesc& desc) {
         if (desc.type == ImageViewType::Cube) {
             return source.cube_compatible && range.base_array_layer == 0 && range.array_layer_count == 6;
         }
+        if (desc.type == ImageViewType::D2Array) {
+            return !source.cube_compatible &&
+                   range.array_layer_count >= 1 &&
+                   range.base_array_layer < source.array_layers &&
+                   range.array_layer_count <= source.array_layers - range.base_array_layer;
+        }
         if (desc.type == ImageViewType::D2) {
             return range.array_layer_count == 1 && range.base_array_layer < source.array_layers;
         }
@@ -77,7 +83,9 @@ ImageView::ImageView(std::shared_ptr<Image> image, const ImageViewDesc& desc)
     if (!id_) { 
         throw std::runtime_error("Could not create OpenGL image view");
     }
-    const GLenum target = desc_.type == ImageViewType::Cube ? GL_TEXTURE_CUBE_MAP : GL_TEXTURE_2D;
+    const GLenum target = desc_.type == ImageViewType::Cube
+        ? GL_TEXTURE_CUBE_MAP
+        : (desc_.type == ImageViewType::D2Array ? GL_TEXTURE_2D_ARRAY : GL_TEXTURE_2D);
     glTextureView(id_, target, image_->native_texture(), image_format_info(desc_.format).internal_format,
                   desc_.range.base_mip_level, desc_.range.mip_level_count,
                   desc_.range.base_array_layer, desc_.range.array_layer_count);

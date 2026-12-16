@@ -18,14 +18,17 @@ struct alignas(16) PointLightGPU {
 };
 
 struct alignas(16) DeferredSceneUBO {
-    glm::vec4 view_pos;
-    glm::vec4 ambient_color;
-    glm::vec4 clear_color;
-    glm::vec4 dir_light_dir;
-    glm::vec4 dir_light_color;
-    glm::mat4 light_view_proj;
-    glm::vec4 shadow_params; // x = shadow_enabled, y = depth_bias, z = normal_bias, w = point_light_count
-    glm::vec4 ibl_params;    // x = has_ibl, y = ibl_intensity, z = max_prefilter_lod
+    glm::vec4                                  view_pos;
+    glm::vec4                                  view_row2;
+    glm::vec4                                  ambient_color;
+    glm::vec4                                  clear_color;
+    glm::vec4                                  dir_light_dir;
+    glm::vec4                                  dir_light_color;
+    std::array<glm::mat4, kShadowCascadeCount> cascade_view_proj;
+    glm::vec4                                  cascade_splits;
+    glm::vec4                                  cascade_texel_sizes;
+    glm::vec4                                  shadow_params; // x = shadow_enabled, y = depth_bias, z = normal_bias, w = point_light_count
+    glm::vec4                                  ibl_params;    // x = has_ibl, y = ibl_intensity, z = max_prefilter_lod
     std::array<PointLightGPU, kMaxPointLights> point_lights;
 };
 
@@ -94,7 +97,9 @@ void DeferredLightingPass::add_to_graph(fg::FrameGraph& graph, fg::Blackboard& b
         fg::ImageHandle material;
         fg::ImageHandle emissive;
         fg::ImageHandle shadow_map;
-        glm::mat4       light_view_proj{ 1.0f };
+        std::array<glm::mat4, kShadowCascadeCount> cascade_view_proj{};
+        glm::vec4       cascade_splits{ 0.0f };
+        glm::vec4       cascade_texel_sizes{ 0.0f };
         IBLData         ibl{};
     };
 
@@ -108,8 +113,10 @@ void DeferredLightingPass::add_to_graph(fg::FrameGraph& graph, fg::Blackboard& b
             data.emissive = builder.read(gbuffer.emissive, rhi::ResourceUsage::FragmentShaderRead);
 
             if (const auto* shadow = blackboard.try_get<ShadowData>()) {
-                data.shadow_map      = builder.read(shadow->shadow_map, rhi::ResourceUsage::FragmentShaderRead);
-                data.light_view_proj = shadow->light_view_proj;
+                data.shadow_map          = builder.read(shadow->shadow_map, rhi::ResourceUsage::FragmentShaderRead);
+                data.cascade_view_proj   = shadow->cascade_view_proj;
+                data.cascade_splits      = shadow->cascade_splits;
+                data.cascade_texel_sizes = shadow->cascade_texel_sizes;
             }
             if (const auto* ibl = blackboard.try_get<IBLData>()) {
                 data.ibl = *ibl;
@@ -125,12 +132,16 @@ void DeferredLightingPass::add_to_graph(fg::FrameGraph& graph, fg::Blackboard& b
             cmd.bind_pipeline(get_or_create_pipeline(ctx.device(), res.attachment_formats()));
 
             const auto& render_data = scene->data;
+            const auto& view        = render_data.camera_.view_;
             DeferredSceneUBO ubo{};
-            ubo.view_pos        = glm::vec4(render_data.camera_.position_, 1.0f);
-            ubo.ambient_color   = glm::vec4(srgb_to_linear(render_data.environment_.ambient_color_), 0.0f);
-            ubo.clear_color     = glm::vec4(srgb_to_linear(glm::vec3(render_data.environment_.clear_color_)), 1.0f);
-            ubo.light_view_proj = data.light_view_proj;
-            ubo.shadow_params.x = data.shadow_map ? 1.0f : 0.0f;
+            ubo.view_pos            = glm::vec4(render_data.camera_.position_, 1.0f);
+            ubo.view_row2           = glm::vec4(view[0][2], view[1][2], view[2][2], view[3][2]);
+            ubo.ambient_color       = glm::vec4(srgb_to_linear(render_data.environment_.ambient_color_), 0.0f);
+            ubo.clear_color         = glm::vec4(srgb_to_linear(glm::vec3(render_data.environment_.clear_color_)), 1.0f);
+            ubo.cascade_view_proj   = data.cascade_view_proj;
+            ubo.cascade_splits      = data.cascade_splits;
+            ubo.cascade_texel_sizes = data.cascade_texel_sizes;
+            ubo.shadow_params.x     = data.shadow_map ? 1.0f : 0.0f;
 
             if (render_data.directional_light_) {
                 const auto& light   = *render_data.directional_light_;

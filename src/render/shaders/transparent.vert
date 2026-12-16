@@ -6,6 +6,7 @@ layout (location = 2) in vec2 a_uv;
 layout (location = 3) in vec4 a_tangent;
 
 const int kMaxPointLights = 64;
+const int kShadowCascadeCount = 4;
 
 struct PointLightData {
     vec4 position_range;
@@ -15,10 +16,13 @@ struct PointLightData {
 layout (std140, binding = 0) uniform ForwardSceneBlock {
     mat4 u_view_proj;
     vec4 u_view_pos;
+    vec4 u_view_row2;
     vec4 u_ambient_color;
     vec4 u_dir_light_dir;
     vec4 u_dir_light_color;
-    mat4 u_light_view_proj;
+    mat4 u_cascade_view_proj[kShadowCascadeCount];
+    vec4 u_cascade_splits;
+    vec4 u_cascade_texel_sizes;
     vec4 u_shadow_params;
     vec4 u_ibl_params;
     PointLightData u_point_lights[kMaxPointLights];

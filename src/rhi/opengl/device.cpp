@@ -50,6 +50,7 @@ Device::Device(ProcLoader load_proc) {
     GLint vertex_attribute_offset = 0;
     GLint uniform_offset_alignment = 0;
     GLfloat max_anisotropy = 1.0f;
+    GLint max_array_layers = 256;
     glGetIntegerv(GL_MAX_TEXTURE_SIZE, &texture_size);
     glGetIntegerv(GL_MAX_FRAMEBUFFER_WIDTH, &framebuffer_width);
     glGetIntegerv(GL_MAX_FRAMEBUFFER_HEIGHT, &framebuffer_height);
@@ -60,6 +61,7 @@ Device::Device(ProcLoader load_proc) {
     glGetIntegerv(GL_MAX_VERTEX_ATTRIB_RELATIVE_OFFSET, &vertex_attribute_offset);
     glGetIntegerv(GL_UNIFORM_BUFFER_OFFSET_ALIGNMENT, &uniform_offset_alignment);
     glGetFloatv(GL_MAX_TEXTURE_MAX_ANISOTROPY, &max_anisotropy);
+    glGetIntegerv(GL_MAX_ARRAY_TEXTURE_LAYERS, &max_array_layers);
     limits_ = {
         .max_texture_size = static_cast<std::uint32_t>(texture_size),
         .max_render_target_width = static_cast<std::uint32_t>(std::min({ texture_size, framebuffer_width, viewport_size[0] })),
@@ -70,6 +72,7 @@ Device::Device(ProcLoader load_proc) {
         .max_vertex_attribute_offset = static_cast<std::uint32_t>(vertex_attribute_offset),
         .uniform_buffer_offset_alignment = static_cast<std::uint32_t>(std::max(uniform_offset_alignment, 1)),
         .max_sampler_anisotropy = std::max(max_anisotropy, 1.0f),
+        .max_array_texture_layers = static_cast<std::uint32_t>(std::max(max_array_layers, 1)),
     };
     if (rhi::log::has_logger()) init_debug_output();
     rhi::log::info("OpenGL device initialized: {} ({} / {})",

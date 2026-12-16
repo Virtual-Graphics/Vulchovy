@@ -20,14 +20,17 @@ struct alignas(16) PointLightGPU {
 };
 
 struct alignas(16) ForwardSceneUBO {
-    glm::mat4 view_proj;
-    glm::vec4 view_pos;
-    glm::vec4 ambient_color;
-    glm::vec4 dir_light_dir;
-    glm::vec4 dir_light_color;
-    glm::mat4 light_view_proj;
-    glm::vec4 shadow_params;
-    glm::vec4 ibl_params;
+    glm::mat4                                  view_proj;
+    glm::vec4                                  view_pos;
+    glm::vec4                                  view_row2;
+    glm::vec4                                  ambient_color;
+    glm::vec4                                  dir_light_dir;
+    glm::vec4                                  dir_light_color;
+    std::array<glm::mat4, kShadowCascadeCount> cascade_view_proj;
+    glm::vec4                                  cascade_splits;
+    glm::vec4                                  cascade_texel_sizes;
+    glm::vec4                                  shadow_params;
+    glm::vec4                                  ibl_params;
     std::array<PointLightGPU, kMaxPointLights> point_lights;
 };
 
@@ -116,16 +119,20 @@ void TransparentPass::add_to_graph(fg::FrameGraph& graph, fg::Blackboard& blackb
     }
 
     struct PassData {
-        fg::ImageHandle shadow_map;
-        glm::mat4       light_view_proj{ 1.0f };
-        IBLData         ibl{};
+        fg::ImageHandle                            shadow_map;
+        std::array<glm::mat4, kShadowCascadeCount> cascade_view_proj{};
+        glm::vec4                                  cascade_splits{ 0.0f };
+        glm::vec4                                  cascade_texel_sizes{ 0.0f };
+        IBLData                                    ibl{};
     };
 
     graph.add_graphics_pass<PassData>(name(),
         [&](fg::GraphicsBuilder& builder, PassData& data) {
             if (const auto* shadow = blackboard.try_get<ShadowData>()) {
-                data.shadow_map      = builder.read(shadow->shadow_map, rhi::ResourceUsage::FragmentShaderRead);
-                data.light_view_proj = shadow->light_view_proj;
+                data.shadow_map          = builder.read(shadow->shadow_map, rhi::ResourceUsage::FragmentShaderRead);
+                data.cascade_view_proj   = shadow->cascade_view_proj;
+                data.cascade_splits      = shadow->cascade_splits;
+                data.cascade_texel_sizes = shadow->cascade_texel_sizes;
             }
             if (const auto* ibl = blackboard.try_get<IBLData>()) {
                 data.ibl = *ibl;
@@ -159,12 +166,16 @@ void TransparentPass::add_to_graph(fg::FrameGraph& graph, fg::Blackboard& blackb
                 return a.first > b.first; // back-to-front
             });
 
+            const auto& view = render_data.camera_.view_;
             ForwardSceneUBO scene_ubo{};
-            scene_ubo.view_proj       = render_data.camera_.projection_ * render_data.camera_.view_;
-            scene_ubo.view_pos        = glm::vec4(cam_pos, 1.0f);
-            scene_ubo.ambient_color   = glm::vec4(srgb_to_linear(render_data.environment_.ambient_color_), 0.0f);
-            scene_ubo.light_view_proj = data.light_view_proj;
-            scene_ubo.shadow_params.x = data.shadow_map ? 1.0f : 0.0f;
+            scene_ubo.view_proj           = render_data.camera_.projection_ * view;
+            scene_ubo.view_pos            = glm::vec4(cam_pos, 1.0f);
+            scene_ubo.view_row2           = glm::vec4(view[0][2], view[1][2], view[2][2], view[3][2]);
+            scene_ubo.ambient_color       = glm::vec4(srgb_to_linear(render_data.environment_.ambient_color_), 0.0f);
+            scene_ubo.cascade_view_proj   = data.cascade_view_proj;
+            scene_ubo.cascade_splits      = data.cascade_splits;
+            scene_ubo.cascade_texel_sizes = data.cascade_texel_sizes;
+            scene_ubo.shadow_params.x     = data.shadow_map ? 1.0f : 0.0f;
 
             if (render_data.directional_light_) {
                 const auto& light         = *render_data.directional_light_;

@@ -10,15 +10,16 @@
 
 namespace vulchovy::render {
 
+inline constexpr std::uint32_t kShadowCascadeCount = 4;
+
 struct DirectionalLightShadow {
-    bool          enabled_      = true;
-    std::uint32_t map_size_     = 2048;
-    glm::vec3     center_{ 0.0f };
-    float         extent_       = 10.0f;
-    float         near_         = 0.1f;
-    float         far_          = 50.0f;
-    float         depth_bias_   = 0.0015f;
-    float         normal_bias_  = 0.02f;
+    bool          enabled_          = true;
+    std::uint32_t map_size_         = 2048;
+    float         max_distance_     = 60.0f;
+    float         cascade_lambda_   = 0.65f;
+    float         caster_extrusion_ = 25.0f;
+    float         depth_bias_       = 0.001f;
+    float         normal_bias_      = 1.5f; // normal offset in shadow-map texels
 };
 
 struct DirectionalLight {

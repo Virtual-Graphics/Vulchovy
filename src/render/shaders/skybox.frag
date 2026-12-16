@@ -43,7 +43,7 @@ vec3 procedural_sky(vec3 dir) {
 void main() {
     vec3 dir = normalize(v_ray_dir);
     vec3 color = (u_sun_color.w > 0.5)
-        ? texture(u_skybox_map, sample_spherical_uv(dir)).rgb
+        ? textureLod(u_skybox_map, sample_spherical_uv(dir), 0.0).rgb
         : procedural_sky(dir);
     o_color = vec4(color, 1.0);
 }
