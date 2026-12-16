@@ -23,6 +23,7 @@ struct DeviceLimits {
     std::uint32_t max_vertex_attribute_offset = 0;
     // Uniform buffer 绑定的 offset 必须是该值（2 的幂）的整数倍。
     std::uint32_t uniform_buffer_offset_alignment = 0;
+    float max_sampler_anisotropy = 1.0f;
 };
 
 // A device and its current graphics context outlive all resources and renderers.
@@ -57,6 +58,8 @@ public:
 
     // Initialization helper. Source bytes may be released on return; uploads cover a complete 2D color mip/layer.
     virtual void upload_image(Image& image, const ImageUpload& upload) = 0;
+    // Generates mip levels 1..N-1 from mip 0 for a color image created with mip_levels > 1.
+    virtual void generate_mipmaps(Image& image) = 0;
 };
 
 } // namespace vulchovy::rhi

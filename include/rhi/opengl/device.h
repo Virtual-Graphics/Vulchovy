@@ -39,6 +39,7 @@ public:
     std::shared_ptr<rhi::Sampler> create_sampler(const SamplerDesc& desc) override;
 
     void upload_image(rhi::Image& image, const ImageUpload& upload) override;
+    void generate_mipmaps(rhi::Image& image) override;
 
     void bind_default_framebuffer(std::uint32_t width, std::uint32_t height);
     void clear_default_framebuffer(const glm::vec4& color);

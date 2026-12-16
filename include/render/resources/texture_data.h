@@ -28,8 +28,10 @@ struct TextureData {
     TextureFormat format_     = TextureFormat::RGBA8_SRGB;
     TextureWrap   wrap_u_     = TextureWrap::ClampToEdge;
     TextureWrap   wrap_v_     = TextureWrap::ClampToEdge;
-    TextureFilter min_filter_ = TextureFilter::Linear;
-    TextureFilter mag_filter_ = TextureFilter::Linear;
+    TextureFilter min_filter_       = TextureFilter::Linear;
+    TextureFilter mag_filter_       = TextureFilter::Linear;
+    bool          generate_mipmaps_ = true;
+    float         max_anisotropy_   = 16.0f;
     std::vector<std::uint8_t> pixels_;
 };
 

@@ -5,6 +5,7 @@
 #include "render/resources/mesh_gpu.h"
 #include "render/resources/texture.h"
 
+#include <algorithm>
 #include <atomic>
 #include <limits>
 #include <span>
@@ -147,24 +148,31 @@ const Material* ResourceManager::find_material(MaterialHandle handle) const {
 }
 
 TextureHandle ResourceManager::create_texture(const TextureData& texture) {
+    const float requested_aniso = texture.min_filter_ == TextureFilter::Nearest ? 1.0f : texture.max_anisotropy_;
+    const float clamped_aniso   = std::clamp(requested_aniso, 1.0f, device_.limits().max_sampler_anisotropy);
     const rhi::SamplerDesc sampler{
-        .min_filter = to_filter(texture.min_filter_),
-        .mag_filter = to_filter(texture.mag_filter_),
-        .address_u  = to_address_mode(texture.wrap_u_),
-        .address_v  = to_address_mode(texture.wrap_v_),
-        .address_w  = rhi::AddressMode::ClampToEdge,
+        .min_filter     = to_filter(texture.min_filter_),
+        .mag_filter     = to_filter(texture.mag_filter_),
+        .mip_filter     = texture.min_filter_ == TextureFilter::Nearest ? rhi::MipmapFilter::Nearest : rhi::MipmapFilter::Linear,
+        .address_u      = to_address_mode(texture.wrap_u_),
+        .address_v      = to_address_mode(texture.wrap_v_),
+        .address_w      = rhi::AddressMode::ClampToEdge,
+        .max_anisotropy = clamped_aniso,
     };
     std::unique_ptr<Texture> gpu_texture;
     switch (texture.format_) {
     case TextureFormat::RGBA8_UNORM:
-        gpu_texture = Texture::create_rgba8_2d(device_, texture.width_, texture.height_, texture.pixels_, sampler);
+        gpu_texture = Texture::create_rgba8_2d(device_, texture.width_, texture.height_, texture.pixels_, sampler,
+                                               texture.generate_mipmaps_);
         break;
     case TextureFormat::RGBA8_SRGB:
-        gpu_texture = Texture::create_rgba8_srgb_2d(device_, texture.width_, texture.height_, texture.pixels_, sampler);
+        gpu_texture = Texture::create_rgba8_srgb_2d(device_, texture.width_, texture.height_, texture.pixels_, sampler,
+                                                    texture.generate_mipmaps_);
         break;
     case TextureFormat::RGBA32Float:
         gpu_texture = Texture::create_rgba32f_2d(device_, texture.width_, texture.height_,
-                                                 std::as_bytes(std::span{ texture.pixels_ }), sampler);
+                                                 std::as_bytes(std::span{ texture.pixels_ }), sampler,
+                                                 texture.generate_mipmaps_);
         break;
     default:
         throw std::invalid_argument("Unsupported texture format");

@@ -49,6 +49,7 @@ Device::Device(ProcLoader load_proc) {
     GLint vertex_stride = 0;
     GLint vertex_attribute_offset = 0;
     GLint uniform_offset_alignment = 0;
+    GLfloat max_anisotropy = 1.0f;
     glGetIntegerv(GL_MAX_TEXTURE_SIZE, &texture_size);
     glGetIntegerv(GL_MAX_FRAMEBUFFER_WIDTH, &framebuffer_width);
     glGetIntegerv(GL_MAX_FRAMEBUFFER_HEIGHT, &framebuffer_height);
@@ -58,6 +59,7 @@ Device::Device(ProcLoader load_proc) {
     glGetIntegerv(GL_MAX_VERTEX_ATTRIB_STRIDE, &vertex_stride);
     glGetIntegerv(GL_MAX_VERTEX_ATTRIB_RELATIVE_OFFSET, &vertex_attribute_offset);
     glGetIntegerv(GL_UNIFORM_BUFFER_OFFSET_ALIGNMENT, &uniform_offset_alignment);
+    glGetFloatv(GL_MAX_TEXTURE_MAX_ANISOTROPY, &max_anisotropy);
     limits_ = {
         .max_texture_size = static_cast<std::uint32_t>(texture_size),
         .max_render_target_width = static_cast<std::uint32_t>(std::min({ texture_size, framebuffer_width, viewport_size[0] })),
@@ -67,6 +69,7 @@ Device::Device(ProcLoader load_proc) {
         .max_vertex_stride = static_cast<std::uint32_t>(vertex_stride),
         .max_vertex_attribute_offset = static_cast<std::uint32_t>(vertex_attribute_offset),
         .uniform_buffer_offset_alignment = static_cast<std::uint32_t>(std::max(uniform_offset_alignment, 1)),
+        .max_sampler_anisotropy = std::max(max_anisotropy, 1.0f),
     };
     if (rhi::log::has_logger()) init_debug_output();
     rhi::log::info("OpenGL device initialized: {} ({} / {})",
@@ -152,6 +155,20 @@ void Device::upload_image(rhi::Image& image, const ImageUpload& upload) {
     if (&native_image.device() != this)
         throw std::invalid_argument("Image belongs to another device");
     upload_image_data(native_image, upload);
+}
+
+void Device::generate_mipmaps(rhi::Image& image) {
+    const auto& native_image = require_opengl_image(image);
+    if (&native_image.device() != this)
+        throw std::invalid_argument("Image belongs to another device");
+    const auto& desc = native_image.desc();
+    if (is_depth_format(desc.format) || !has_usage(desc.usage, ImageUsage::Sampled) ||
+        !has_usage(desc.usage, ImageUsage::TransferDestination)) {
+        throw std::invalid_argument("Mipmap generation requires a sampled color transfer-destination image");
+    }
+    if (desc.mip_levels > 1) {
+        glGenerateTextureMipmap(native_image.native_texture());
+    }
 }
 
 void Device::bind_default_framebuffer(std::uint32_t width, std::uint32_t height) {

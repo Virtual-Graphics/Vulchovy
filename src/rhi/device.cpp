@@ -19,14 +19,14 @@ std::shared_ptr<ImageView> Device::create_default_image_view(std::shared_ptr<Ima
                      : ImageAspect::Depth;
     }
     ImageViewDesc view_desc{ .kind = kind, .format = format, .aspect = aspect };
+    view_desc.range = {
+        .base_mip_level    = 0,
+        .mip_level_count   = (kind == ImageViewUsage::Sampled) ? desc.mip_levels : 1u,
+        .base_array_layer  = 0,
+        .array_layer_count = desc.cube_compatible ? desc.array_layers : 1u,
+    };
     if (desc.cube_compatible) {
         view_desc.type = ImageViewType::Cube;
-        view_desc.range = {
-            .base_mip_level    = 0,
-            .mip_level_count   = (kind == ImageViewUsage::Sampled) ? desc.mip_levels : 1u,
-            .base_array_layer  = 0,
-            .array_layer_count = desc.array_layers,
-        };
     }
     return create_image_view(std::move(image), view_desc);
 }
