@@ -7,6 +7,7 @@
 #include "rhi/log.h"
 
 #include <algorithm>
+#include <glm/gtc/matrix_transform.hpp>
 #include <stdexcept>
 #include <utility>
 
@@ -45,9 +46,12 @@ ResolvedMaterial resolve_material(const ResourceManager& resources, const Materi
     };
 }
 
-std::shared_ptr<const ResolvedScene> resolve_scene(const ResourceManager& resources, const RenderData& data) {
-    auto resolved  = std::make_shared<ResolvedScene>();
-    resolved->data = data;
+std::shared_ptr<const ResolvedScene> resolve_scene(const ResourceManager& resources, const RenderData& data,
+                                                   std::shared_ptr<RenderStats> stats = nullptr) {
+    auto resolved            = std::make_shared<ResolvedScene>();
+    resolved->data           = data;
+    resolved->camera_frustum = Frustum::from_view_projection(data.camera_.projection_ * data.camera_.view_);
+    resolved->stats          = std::move(stats);
 
     if (data.environment_.skybox_.value_ != 0) {
         resolved->skybox = resources.find_texture(data.environment_.skybox_);
@@ -65,7 +69,7 @@ std::shared_ptr<const ResolvedScene> resolve_scene(const ResourceManager& resour
                             m.mesh_.value_, m.materials_.size());
             throw std::invalid_argument("Render item references an invalid resource");
         }
-        const glm::vec3 world_center = glm::vec3(m.world_transform_ * glm::vec4(mesh->bounds_center, 1.0f));
+        const AABB world_bounds = mesh->local_bounds.transformed(m.world_transform_);
         for (const auto& sub : mesh->submeshes) {
             const std::size_t slot = sub.material_slot_ < m.materials_.size() ? sub.material_slot_ : 0u;
             const auto mat_handle  = m.materials_[slot];
@@ -80,12 +84,13 @@ std::shared_ptr<const ResolvedScene> resolve_scene(const ResourceManager& resour
                 .index_count     = sub.index_count_,
                 .material        = resolve_material(resources, *mat),
                 .world_transform = m.world_transform_,
-                .world_center    = world_center,
+                .world_bounds    = world_bounds,
                 .entity_id       = m.entity_id_,
             });
         }
     }
 
+    constexpr AABB kUnitQuadBounds{ { -0.5f, -0.5f, 0.0f }, { 0.5f, 0.5f, 0.0f } };
     resolved->sprites.reserve(data.sprites_.size());
     for (const auto& s : data.sprites_) {
         const Texture* tex = nullptr;
@@ -96,12 +101,16 @@ std::shared_ptr<const ResolvedScene> resolve_scene(const ResourceManager& resour
                 throw std::invalid_argument("Sprite references an invalid texture");
             }
         }
+        const glm::vec2 pivot_offset = s.pivot_ - glm::vec2(0.5f);
+        const glm::mat4 sprite_model = s.world_transform_ *
+            glm::translate(glm::mat4(1.0f), glm::vec3(-pivot_offset.x, -pivot_offset.y, 0.0f));
         resolved->sprites.push_back({
             tex,
             s.color_, s.uv_rect_, s.pivot_,
             { s.flip_x_ ? 1.0f : 0.0f, s.flip_y_ ? 1.0f : 0.0f },
             s.sorting_order_,
             s.world_transform_,
+            kUnitQuadBounds.transformed(sprite_model),
             s.entity_id_,
         });
     }
@@ -111,6 +120,11 @@ std::shared_ptr<const ResolvedScene> resolve_scene(const ResourceManager& resour
         [](const SpriteDraw& a, const SpriteDraw& b) {
             return a.sorting_order < b.sorting_order;
         });
+
+    if (resolved->stats) {
+        resolved->stats->meshes_submitted  = static_cast<std::uint32_t>(resolved->meshes.size());
+        resolved->stats->sprites_submitted = static_cast<std::uint32_t>(resolved->sprites.size());
+    }
 
     return resolved;
 }
@@ -168,7 +182,9 @@ void Renderer::abort_frame() {
 
 void Renderer::add_scene_passes(fg::FrameGraph& graph, fg::Blackboard& blackboard, const RenderData& data) {
     // Handle resolution & validation happens before recording; invalid handles leave the command buffer untouched.
-    auto resolved = resolve_scene(resources_, data);
+    auto stats    = std::make_shared<RenderStats>();
+    auto resolved = resolve_scene(resources_, data, stats);
+    last_stats_   = std::move(stats);
     const MainTargetData output_target = blackboard.get<MainTargetData>();
     if (!output_target.color || output_target.width == 0 || output_target.height == 0) {
         return;

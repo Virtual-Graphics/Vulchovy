@@ -96,6 +96,11 @@ void GBufferPass::add_to_graph(fg::FrameGraph& graph, fg::Blackboard& blackboard
             const auto formats = res.attachment_formats();
             for (const auto& m : scene->meshes) {
                 if (m.material.alpha_mode_ == AlphaMode::Blend) continue;
+                if (!scene->camera_frustum.intersects(m.world_bounds)) {
+                    if (scene->stats) ++scene->stats->gbuffer_culled;
+                    continue;
+                }
+                if (scene->stats) ++scene->stats->gbuffer_draws;
 
                 const auto cull = m.material.double_sided_ ? rhi::CullMode::None : rhi::CullMode::Back;
                 cmd.bind_pipeline(get_or_create_pipeline(ctx.device(), formats, cull));

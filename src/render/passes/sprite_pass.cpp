@@ -76,6 +76,20 @@ void SpritePass::add_to_graph(fg::FrameGraph& graph, fg::Blackboard& blackboard,
                               const std::shared_ptr<const ResolvedScene>& scene) {
     if (scene->sprites.empty()) return;
 
+    std::uint32_t visible_sprites = 0;
+    std::uint32_t culled_sprites  = 0;
+    for (const auto& s : scene->sprites) {
+        if (scene->camera_frustum.intersects(s.world_bounds)) {
+            ++visible_sprites;
+        } else {
+            ++culled_sprites;
+        }
+    }
+    if (visible_sprites == 0) {
+        if (scene->stats) scene->stats->sprites_culled += culled_sprites;
+        return;
+    }
+
     struct PassData {};
 
     graph.add_graphics_pass<PassData>(name(),
@@ -101,6 +115,11 @@ void SpritePass::add_to_graph(fg::FrameGraph& graph, fg::Blackboard& blackboard,
             });
 
             for (const auto& s : scene->sprites) {
+                if (!scene->camera_frustum.intersects(s.world_bounds)) {
+                    if (scene->stats) ++scene->stats->sprites_culled;
+                    continue;
+                }
+                if (scene->stats) ++scene->stats->sprites_drawn;
                 const Texture& texture = s.texture != nullptr ? *s.texture : *white_texture_;
                 cmd.bind_sampled_image(kTextureSlot, texture.view(), texture.sampler());
 

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "render/culling.h"
 #include "render/resources/mesh_data.h"
 #include "rhi/buffer.h"
 #include "rhi/vertex_layout.h"
@@ -15,7 +16,7 @@ struct MeshGPU {
     std::shared_ptr<rhi::Buffer> indices;
     std::uint32_t index_count = 0;
     std::vector<SubMesh> submeshes;
-    glm::vec3 bounds_center{ 0.0f };
+    AABB local_bounds{};
 };
 
 // Returns the rhi::VertexLayout matching Vertex {position, normal, uv, tangent}.

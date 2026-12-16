@@ -82,6 +82,11 @@ public:
     void add_debug_pass(fg::FrameGraph& graph, fg::Blackboard& blackboard,
                         const CameraData& camera, const DebugDrawData& debug_data);
 
+    // Returns draw & culling statistics from the most recent add_scene_passes() / render() call.
+    [[nodiscard]] RenderStats last_stats() const noexcept {
+        return last_stats_ ? *last_stats_ : RenderStats{};
+    }
+
 private:
     void render(const RenderData& data, const RenderAttachments* attachments,
                 std::uint32_t width, std::uint32_t height, const RenderHooks& hooks);
@@ -99,9 +104,10 @@ private:
     ToneMappingPass      tone_mapping_pass_;
     DebugPass            debug_pass_;
     PickPass             pick_pass_;
-    fg::TransientPool transient_pool_;
-    fg::FrameGraph    frame_graph_;
-    fg::Blackboard    blackboard_;
+    fg::TransientPool            transient_pool_;
+    fg::FrameGraph               frame_graph_;
+    fg::Blackboard               blackboard_;
+    std::shared_ptr<RenderStats> last_stats_;
     // 声明在最后，因此最先析构：先等待 in-flight 帧完成，再释放 FrameGraph、TransientPool、各 Pass 和资源。
     FrameManager      frames_;
     bool              frame_failed_ = false;

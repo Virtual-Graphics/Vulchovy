@@ -91,4 +91,17 @@ struct DebugDrawData {
     std::vector<DebugLine> lines;
 };
 
+struct RenderStats {
+    std::uint32_t meshes_submitted   = 0;
+    std::uint32_t gbuffer_draws      = 0;
+    std::uint32_t gbuffer_culled     = 0;
+    std::uint32_t transparent_draws  = 0;
+    std::uint32_t transparent_culled = 0;
+    std::uint32_t shadow_draws       = 0;
+    std::uint32_t shadow_culled      = 0;
+    std::uint32_t sprites_submitted  = 0;
+    std::uint32_t sprites_drawn      = 0;
+    std::uint32_t sprites_culled     = 0;
+};
+
 } // namespace vulchovy::render

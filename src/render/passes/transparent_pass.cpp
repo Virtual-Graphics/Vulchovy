@@ -100,10 +100,20 @@ TransparentPass::TransparentPass(rhi::Device& device) {
 
 void TransparentPass::add_to_graph(fg::FrameGraph& graph, fg::Blackboard& blackboard,
                                    const std::shared_ptr<const ResolvedScene>& scene) {
-    const bool has_transparent = std::any_of(scene->meshes.begin(), scene->meshes.end(), [](const MeshDraw& m) {
-        return m.material.alpha_mode_ == AlphaMode::Blend;
-    });
-    if (!has_transparent) return;
+    std::uint32_t visible_transparent = 0;
+    std::uint32_t culled_transparent  = 0;
+    for (const auto& m : scene->meshes) {
+        if (m.material.alpha_mode_ != AlphaMode::Blend) continue;
+        if (scene->camera_frustum.intersects(m.world_bounds)) {
+            ++visible_transparent;
+        } else {
+            ++culled_transparent;
+        }
+    }
+    if (visible_transparent == 0) {
+        if (scene->stats) scene->stats->transparent_culled += culled_transparent;
+        return;
+    }
 
     struct PassData {
         fg::ImageHandle shadow_map;
@@ -137,7 +147,12 @@ void TransparentPass::add_to_graph(fg::FrameGraph& graph, fg::Blackboard& blackb
             std::vector<std::pair<float, const MeshDraw*>> sorted;
             for (const auto& m : scene->meshes) {
                 if (m.material.alpha_mode_ != AlphaMode::Blend) continue;
-                const glm::vec3 diff = m.world_center - cam_pos;
+                if (!scene->camera_frustum.intersects(m.world_bounds)) {
+                    if (scene->stats) ++scene->stats->transparent_culled;
+                    continue;
+                }
+                if (scene->stats) ++scene->stats->transparent_draws;
+                const glm::vec3 diff = m.world_bounds.center() - cam_pos;
                 sorted.emplace_back(glm::dot(diff, diff), &m);
             }
             std::stable_sort(sorted.begin(), sorted.end(), [](const auto& a, const auto& b) {

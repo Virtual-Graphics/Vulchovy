@@ -126,6 +126,7 @@ void PickPass::add_to_graph(fg::FrameGraph& graph, fg::Blackboard& blackboard,
                 const auto formats = res.attachment_formats();
                 for (const auto& m : scene->meshes) {
                     if (m.entity_id == 0) continue;
+                    if (!scene->camera_frustum.intersects(m.world_bounds)) continue;
                     const auto cull = m.material.double_sided_ ? rhi::CullMode::None : rhi::CullMode::Back;
                     cmd.bind_pipeline(mesh_stage_.pipeline(ctx.device(), formats, cull));
                     ctx.push_uniform(kPerDrawBinding, MeshPickPerDrawUBO{
@@ -143,6 +144,7 @@ void PickPass::add_to_graph(fg::FrameGraph& graph, fg::Blackboard& blackboard,
 
                 for (const auto& s : scene->sprites) {
                     if (s.entity_id == 0) continue;
+                    if (!scene->camera_frustum.intersects(s.world_bounds)) continue;
                     const Texture& texture = s.texture != nullptr ? *s.texture : *white_texture_;
                     cmd.bind_sampled_image(kTextureSlot, texture.view(), texture.sampler());
 

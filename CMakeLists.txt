@@ -43,6 +43,7 @@ add_library(vulchovy STATIC
     src/rhi/opengl/pipeline_state.cpp
     src/rhi/opengl/sampler.cpp
     src/render/camera.cpp
+    src/render/culling.cpp
     src/render/debug_draw.cpp
     src/render/ibl_baker.cpp
     src/render/frame/frame_manager.cpp

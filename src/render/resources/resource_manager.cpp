@@ -37,18 +37,21 @@ rhi::Filter to_filter(TextureFilter filter) {
     return rhi::Filter::Linear;
 }
 
-glm::vec3 compute_bounds_center(const MeshData& data) {
-    if (data.bounds_min_ != data.bounds_max_) {
-        return 0.5f * (data.bounds_min_ + data.bounds_max_);
+AABB compute_local_bounds(const MeshData& data) {
+    if (data.bounds_min_ != data.bounds_max_ &&
+        data.bounds_min_.x <= data.bounds_max_.x &&
+        data.bounds_min_.y <= data.bounds_max_.y &&
+        data.bounds_min_.z <= data.bounds_max_.z) {
+        return AABB{ data.bounds_min_, data.bounds_max_ };
     }
-    if (data.vertices_.empty()) return glm::vec3{ 0.0f };
+    if (data.vertices_.empty()) return AABB{};
     glm::vec3 min_p = data.vertices_[0].position;
     glm::vec3 max_p = data.vertices_[0].position;
     for (const auto& v : data.vertices_) {
         min_p = glm::min(min_p, v.position);
         max_p = glm::max(max_p, v.position);
     }
-    return 0.5f * (min_p + max_p);
+    return AABB{ min_p, max_p };
 }
 
 } // namespace
@@ -84,8 +87,8 @@ MeshHandle ResourceManager::create_mesh(const MeshData& data) {
         mesh->indices = device_.create_buffer({ .size_bytes = indices.size(), .usage = rhi::BufferUsage::Index });
         device_.upload_buffer(*mesh->indices, indices);
     }
-    mesh->index_count   = static_cast<std::uint32_t>(data.indices_.size());
-    mesh->bounds_center = compute_bounds_center(data);
+    mesh->index_count  = static_cast<std::uint32_t>(data.indices_.size());
+    mesh->local_bounds = compute_local_bounds(data);
     if (data.submeshes_.empty()) {
         if (mesh->index_count > 0) {
             mesh->submeshes.push_back(SubMesh{ 0, mesh->index_count, 0 });

@@ -82,11 +82,17 @@ void ShadowPass::add_to_graph(fg::FrameGraph& graph, fg::Blackboard& blackboard,
         },
         [this, scene](const PassData& data, const fg::Resources& res, RenderContext& ctx) {
             auto& cmd = ctx.commands();
-            const auto formats = res.attachment_formats();
+            const auto formats       = res.attachment_formats();
+            const auto light_frustum = Frustum::from_view_projection(data.light_view_proj);
             ctx.push_uniform(kSceneBinding, ShadowSceneUBO{ data.light_view_proj });
 
             for (const auto& m : scene->meshes) {
                 if (m.material.alpha_mode_ == AlphaMode::Blend) continue;
+                if (!light_frustum.intersects(m.world_bounds)) {
+                    if (scene->stats) ++scene->stats->shadow_culled;
+                    continue;
+                }
+                if (scene->stats) ++scene->stats->shadow_draws;
 
                 const auto cull = m.material.double_sided_ ? rhi::CullMode::None : rhi::CullMode::Back;
                 cmd.bind_pipeline(get_or_create_pipeline(ctx.device(), formats, cull));

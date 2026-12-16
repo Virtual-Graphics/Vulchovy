@@ -1,5 +1,6 @@
 #pragma once
 
+#include "render/culling.h"
 #include "render/frame_graph/frame_graph.h"
 #include "render/render_data.h"
 #include "render/resources/material.h"
@@ -44,7 +45,7 @@ struct MeshDraw {
     std::uint32_t    index_count  = 0;
     ResolvedMaterial material;
     glm::mat4        world_transform{ 1.0f };
-    glm::vec3        world_center{ 0.0f };
+    AABB             world_bounds{};
     std::uint32_t    entity_id    = 0;
 };
 
@@ -57,15 +58,18 @@ struct SpriteDraw {
     glm::vec2      flip; // {flip_x ? 1 : 0, flip_y ? 1 : 0}
     std::int32_t   sorting_order;
     glm::mat4      world_transform;
+    AABB           world_bounds{};
     std::uint32_t  entity_id = 0;
 };
 
 // Per-invocation resolved scene snapshot shared by all passes in one add_scene_passes() call.
 struct ResolvedScene {
-    RenderData              data;
-    const Texture*          skybox = nullptr;
-    std::vector<MeshDraw>   meshes;
-    std::vector<SpriteDraw> sprites;
+    RenderData                   data;
+    Frustum                      camera_frustum;
+    std::shared_ptr<RenderStats> stats;
+    const Texture*               skybox = nullptr;
+    std::vector<MeshDraw>        meshes;
+    std::vector<SpriteDraw>      sprites;
 };
 
 // Abstract base for Frame Graph feature passes.
