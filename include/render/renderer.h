@@ -8,6 +8,7 @@
 #include "render/passes/debug_pass.h"
 #include "render/passes/deferred_lighting_pass.h"
 #include "render/passes/gbuffer_pass.h"
+#include "render/passes/grid_pass.h"
 #include "render/passes/pick_pass.h"
 #include "render/passes/shadow_pass.h"
 #include "render/passes/skybox_pass.h"
@@ -78,9 +79,13 @@ public:
     // Waits for submitted GPU work and returns the entity ID (0 = background) from the last pick pass.
     std::uint32_t wait_and_read_pick_id();
 
-    // Adds DebugPass (world grid and debug lines) to an external FrameGraph using MainTargetData on blackboard.
+    // Adds DebugPass (debug lines) to an external FrameGraph using MainTargetData on blackboard.
     void add_debug_pass(fg::FrameGraph& graph, fg::Blackboard& blackboard,
                         const CameraData& camera, const DebugDrawData& debug_data);
+
+    // Adds GridPass (camera-snapped infinite reference grid) using MainTargetData on blackboard.
+    void add_grid_pass(fg::FrameGraph& graph, fg::Blackboard& blackboard,
+                       const CameraData& camera, const EditorGridSettings& settings = {});
 
     // Returns draw & culling statistics from the most recent add_scene_passes() / render() call.
     [[nodiscard]] RenderStats last_stats() const noexcept {
@@ -102,6 +107,7 @@ private:
     SpritePass           sprite_pass_;
     BloomPass            bloom_pass_;
     ToneMappingPass      tone_mapping_pass_;
+    GridPass             grid_pass_;
     DebugPass            debug_pass_;
     PickPass             pick_pass_;
     fg::TransientPool            transient_pool_;

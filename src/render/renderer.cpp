@@ -147,6 +147,7 @@ Renderer::Renderer(rhi::Device& device)
       sprite_pass_(device),
       bloom_pass_(device),
       tone_mapping_pass_(device),
+      grid_pass_(device),
       debug_pass_(device),
       pick_pass_(device),
       transient_pool_(device),
@@ -254,6 +255,11 @@ std::uint32_t Renderer::wait_and_read_pick_id() {
 void Renderer::add_debug_pass(fg::FrameGraph& graph, fg::Blackboard& blackboard,
                               const CameraData& camera, const DebugDrawData& debug_data) {
     debug_pass_.add_to_graph(graph, blackboard, camera, debug_data);
+}
+
+void Renderer::add_grid_pass(fg::FrameGraph& graph, fg::Blackboard& blackboard,
+                             const CameraData& camera, const EditorGridSettings& settings) {
+    grid_pass_.add_to_graph(graph, blackboard, camera, settings);
 }
 
 void Renderer::execute_graph(const std::function<void(fg::FrameGraph&, fg::Blackboard&)>& build_fn) {
