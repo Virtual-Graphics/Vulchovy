@@ -19,6 +19,7 @@
 #include "render/passes/taa_pass.h"
 #include "render/passes/tone_mapping_pass.h"
 #include "render/passes/transparent_pass.h"
+#include "render/passes/ui_pass.h"
 #include "render/render_blackboard.h"
 #include "render/render_data.h"
 #include "render/render_target.h"
@@ -119,6 +120,7 @@ private:
     ToneMappingPass      tone_mapping_pass_;
     FXAAPass             fxaa_pass_;
     CASPass              cas_pass_;
+    UIPass               ui_pass_;
     GridPass             grid_pass_;
     DebugPass            debug_pass_;
     PickPass             pick_pass_;

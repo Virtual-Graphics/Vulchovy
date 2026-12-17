@@ -64,6 +64,18 @@ struct SpriteDraw {
     std::uint32_t  entity_id = 0;
 };
 
+// Resolved screen-space UI quad draw.
+struct UIQuadDraw {
+    const Texture* texture = nullptr; // null = use pass white fallback
+    glm::vec4      rect{ 0.0f };
+    glm::vec4      uv_rect{ 0.0f, 0.0f, 1.0f, 1.0f };
+    glm::vec4      color{ 1.0f };
+    glm::vec4      clip_rect{ 0.0f, 0.0f, -1.0f, -1.0f };
+    std::int32_t   sorting_order = 0;
+    UIShaderMode   shader_mode   = UIShaderMode::Image;
+    float          px_range      = 4.0f;
+};
+
 // Per-invocation resolved scene snapshot shared by all passes in one add_scene_passes() call.
 struct ResolvedScene {
     RenderData                   data;
@@ -76,6 +88,7 @@ struct ResolvedScene {
     const Texture*               skybox = nullptr;
     std::vector<MeshDraw>        meshes;
     std::vector<SpriteDraw>      sprites;
+    std::vector<UIQuadDraw>      ui_quads;
 };
 
 // Abstract base for Frame Graph feature passes.

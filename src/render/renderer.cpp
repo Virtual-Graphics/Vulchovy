@@ -141,9 +141,36 @@ std::shared_ptr<const ResolvedScene> resolve_scene(const ResourceManager& resour
             return a.sorting_order < b.sorting_order;
         });
 
+    resolved->ui_quads.reserve(data.ui_quads_.size());
+    for (const auto& q : data.ui_quads_) {
+        const Texture* tex = nullptr;
+        if (q.texture_.value_ != 0) {
+            tex = resources.find_texture(q.texture_);
+            if (!tex) {
+                rhi::log::error("UIQuad references an invalid texture: {}", q.texture_.value_);
+                throw std::invalid_argument("UIQuad references an invalid texture");
+            }
+        }
+        resolved->ui_quads.push_back(UIQuadDraw{
+            .texture       = tex,
+            .rect          = q.rect_,
+            .uv_rect       = q.uv_rect_,
+            .color         = q.color_,
+            .clip_rect     = q.clip_rect_,
+            .sorting_order = q.sorting_order_,
+            .shader_mode   = q.shader_mode_,
+            .px_range      = q.px_range_,
+        });
+    }
+    std::stable_sort(resolved->ui_quads.begin(), resolved->ui_quads.end(),
+        [](const UIQuadDraw& a, const UIQuadDraw& b) {
+            return a.sorting_order < b.sorting_order;
+        });
+
     if (resolved->stats) {
-        resolved->stats->meshes_submitted  = static_cast<std::uint32_t>(resolved->meshes.size());
-        resolved->stats->sprites_submitted = static_cast<std::uint32_t>(resolved->sprites.size());
+        resolved->stats->meshes_submitted   = static_cast<std::uint32_t>(resolved->meshes.size());
+        resolved->stats->sprites_submitted  = static_cast<std::uint32_t>(resolved->sprites.size());
+        resolved->stats->ui_quads_submitted = static_cast<std::uint32_t>(resolved->ui_quads.size());
     }
 
     return resolved;
@@ -167,6 +194,7 @@ Renderer::Renderer(rhi::Device& device)
       tone_mapping_pass_(device),
       fxaa_pass_(device),
       cas_pass_(device),
+      ui_pass_(device),
       grid_pass_(device),
       debug_pass_(device),
       pick_pass_(device),
@@ -380,6 +408,7 @@ void Renderer::add_scene_passes(fg::FrameGraph& graph, fg::Blackboard& blackboar
         cas_pass_.add_to_graph(graph, use_fxaa ? fxaa_color : ldr_color, output_target.color,
                                output_target.width, output_target.height, data.environment_.cas_sharpness_);
     }
+    ui_pass_.add_to_graph(graph, resolved, output_target.color, output_target.width, output_target.height);
 }
 
 void Renderer::add_pick_passes(fg::FrameGraph& graph, fg::Blackboard& blackboard, const RenderData& data,

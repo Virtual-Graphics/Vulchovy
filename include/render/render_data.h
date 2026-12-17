@@ -83,6 +83,23 @@ struct SpriteItem {
     std::uint32_t  entity_id_      = 0;
 };
 
+enum class UIShaderMode : std::uint8_t {
+    Image = 0, // Solid color, RGBA image, or RGBA bitmap font atlas
+    MSDF  = 1, // Reserved for MSDF font atlases
+};
+
+// A single screen-space UI quad (top-left origin, pixel coordinates), drawn after post-processing.
+struct UIQuadItem {
+    TextureHandle texture_;
+    glm::vec4     rect_{ 0.0f };                         // x, y, width, height in pixels
+    glm::vec4     uv_rect_{ 0.0f, 0.0f, 1.0f, 1.0f };    // u0, v0, u1, v1
+    glm::vec4     color_{ 1.0f };                        // display-space RGBA color
+    glm::vec4     clip_rect_{ 0.0f, 0.0f, -1.0f, -1.0f };// reserved scissor rect (w/h < 0 = disabled)
+    std::int32_t  sorting_order_ = 0;
+    UIShaderMode  shader_mode_   = UIShaderMode::Image;
+    float         px_range_      = 4.0f;                 // reserved for MSDF
+};
+
 // All inputs for rendering one frame.
 struct RenderData {
     CameraData   camera_;
@@ -91,6 +108,7 @@ struct RenderData {
     std::vector<PointLight> point_lights_;
     std::vector<MeshItem>   meshes_;
     std::vector<SpriteItem> sprites_;
+    std::vector<UIQuadItem> ui_quads_;
 };
 
 struct DebugLine {
@@ -115,6 +133,8 @@ struct RenderStats {
     std::uint32_t sprites_submitted  = 0;
     std::uint32_t sprites_drawn      = 0;
     std::uint32_t sprites_culled     = 0;
+    std::uint32_t ui_quads_submitted = 0;
+    std::uint32_t ui_quads_drawn     = 0;
 };
 
 } // namespace vulchovy::render
