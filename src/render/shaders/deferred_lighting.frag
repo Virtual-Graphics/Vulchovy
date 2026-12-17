@@ -12,6 +12,7 @@ layout (binding = 5) uniform sampler2DArrayShadow u_shadow_map;
 layout (binding = 6) uniform samplerCube u_irradiance_map;
 layout (binding = 7) uniform samplerCube u_prefilter_map;
 layout (binding = 8) uniform sampler2D u_brdf_lut;
+layout (binding = 9) uniform sampler2D u_ao_map;
 
 const int kMaxPointLights = 64;
 const int kShadowCascadeCount = 4;
@@ -44,7 +45,7 @@ layout (std140, binding = 0) uniform DeferredSceneBlock {
     vec4 u_cascade_splits;
     vec4 u_cascade_texel_sizes;
     vec4 u_shadow_params;     // x = shadow_enabled, y = depth_bias, z = normal_bias, w = point_light_count
-    vec4 u_ibl_params;        // x = has_ibl, y = ibl_intensity, z = max_prefilter_lod
+    vec4 u_ibl_params;        // x = has_ibl, y = ibl_intensity, z = max_prefilter_lod, w = has_ao
     PointLightData u_point_lights[kMaxPointLights];
 };
 
@@ -166,6 +167,13 @@ float compute_shadow(vec3 world_pos, vec3 N, vec3 L) {
     return shadow;
 }
 
+vec3 multi_bounce_ao(float visibility, vec3 albedo) {
+    vec3 a =  2.0404 * albedo - 0.3324;
+    vec3 b = -4.7951 * albedo + 0.6417;
+    vec3 c =  2.7552 * albedo + 0.6903;
+    return max(vec3(visibility), ((visibility * a + b) * visibility + c) * visibility);
+}
+
 void main() {
     vec4 pos_mask = texture(g_position, v_uv);
     if (pos_mask.w < 0.5) {
@@ -213,22 +221,34 @@ void main() {
         }
     }
 
+    float screen_ao = u_ibl_params.w > 0.5 ? texture(u_ao_map, v_uv).r : 1.0;
+    float occ = min(ao, screen_ao);
+    vec3 diffuse_ao = multi_bounce_ao(occ, albedo);
+
     vec3 ambient;
     if (u_ibl_params.x > 0.5) {
         float NdotV = max(dot(N, V), 0.0);
         vec3 F = fresnel_schlick_roughness(NdotV, F0, roughness);
-        vec3 kD = (vec3(1.0) - F) * (1.0 - metallic);
         vec3 irradiance = texture(u_irradiance_map, N).rgb;
-        vec3 diffuse_ibl = irradiance * albedo;
 
         vec3 R = reflect(-V, N);
         vec3 prefiltered = textureLod(u_prefilter_map, R, roughness * u_ibl_params.z).rgb;
         vec2 brdf = texture(u_brdf_lut, vec2(NdotV, roughness)).rg;
-        vec3 specular_ibl = prefiltered * (F * brdf.x + brdf.y);
 
-        ambient = (kD * diffuse_ibl + specular_ibl) * ao * u_ibl_params.y;
+        // Kulla-Conty multiple-scattering energy compensation (Fdez-Aguera 2019).
+        vec3 FssEss = F * brdf.x + brdf.y;
+        float Ems = max(1.0 - (brdf.x + brdf.y), 0.0);
+        vec3 Favg = F0 + (1.0 - F0) / 21.0;
+        vec3 FmsEms = FssEss * Favg * Ems / max(vec3(1.0) - Ems * Favg, vec3(0.0001));
+        vec3 kD = max(vec3(1.0) - FssEss - FmsEms, vec3(0.0)) * (1.0 - metallic);
+
+        // Specular occlusion approximation (Lagarde 2014).
+        float spec_occ = clamp(pow(NdotV + occ, exp2(-16.0 * roughness - 1.0)) - 1.0 + occ, 0.0, 1.0);
+        vec3 specular_ibl = (FssEss * prefiltered + FmsEms * irradiance) * spec_occ;
+        vec3 diffuse_ibl = kD * albedo * irradiance * diffuse_ao;
+        ambient = (diffuse_ibl + specular_ibl) * u_ibl_params.y;
     } else {
-        ambient = u_ambient_color.rgb * albedo * ao * (1.0 - metallic * 0.5);
+        ambient = u_ambient_color.rgb * albedo * diffuse_ao * (1.0 - metallic * 0.5);
     }
     vec3 color = ambient + Lo + emissive;
     o_color = vec4(color, 1.0);

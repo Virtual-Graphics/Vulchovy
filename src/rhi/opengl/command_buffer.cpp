@@ -280,6 +280,25 @@ void CommandBuffer::copy_image_to_buffer(const rhi::Image& src, rhi::Buffer& dst
     });
 }
 
+void CommandBuffer::generate_mipmaps(rhi::Image& image) {
+    if (state_ != State::Recording) throw std::logic_error("Cannot generate mipmaps outside command recording");
+    if (rendering_) throw std::logic_error("Cannot generate mipmaps inside begin_rendering()/end_rendering()");
+    const auto& native_image = require_opengl_image(image);
+    if (&native_image.device() != &device_) {
+        throw std::invalid_argument("Image belongs to another device");
+    }
+    const auto& desc = native_image.desc();
+    if (is_depth_format(desc.format) || is_compressed_format(desc.format) || !has_usage(desc.usage, ImageUsage::Sampled) ||
+        !has_usage(desc.usage, ImageUsage::TransferDestination)) {
+        throw std::invalid_argument("Mipmap generation requires an uncompressed sampled color transfer-destination image");
+    }
+    if (desc.mip_levels > 1) {
+        commands_.emplace_back([&native_image](ReplayState&) {
+            glGenerateTextureMipmap(native_image.native_texture());
+        });
+    }
+}
+
 void CommandBuffer::begin_rendering(RenderingInfo info) {
     if (info.colors.empty() && !info.depth) throw std::invalid_argument("Rendering requires an attachment");
     if (info.colors.size() > kMaxColorAttachments) {

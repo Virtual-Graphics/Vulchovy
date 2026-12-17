@@ -23,8 +23,8 @@ class IBLBaker {
 public:
     static constexpr std::uint32_t kEnvSize            = 512;
     static constexpr std::uint32_t kIrradianceSize     = 32;
-    static constexpr std::uint32_t kPrefilterSize      = 128;
-    static constexpr std::uint32_t kPrefilterMipLevels = 5;
+    static constexpr std::uint32_t kPrefilterSize      = 256;
+    static constexpr std::uint32_t kPrefilterMipLevels = 6;
     static constexpr std::uint32_t kBrdfLutSize        = 256;
 
     explicit IBLBaker(rhi::Device& device);

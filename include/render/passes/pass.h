@@ -45,6 +45,7 @@ struct MeshDraw {
     std::uint32_t    index_count  = 0;
     ResolvedMaterial material;
     glm::mat4        world_transform{ 1.0f };
+    glm::mat4        prev_world_transform{ 1.0f };
     glm::mat4        normal_matrix{ 1.0f };
     AABB             world_bounds{};
     std::uint32_t    entity_id    = 0;
@@ -67,6 +68,10 @@ struct SpriteDraw {
 struct ResolvedScene {
     RenderData                   data;
     Frustum                      camera_frustum;
+    glm::mat4                    jittered_view_proj{ 1.0f };
+    glm::mat4                    unjittered_view_proj{ 1.0f };
+    glm::mat4                    prev_view_proj{ 1.0f };
+    bool                         has_prev_view_proj = false;
     std::shared_ptr<RenderStats> stats;
     const Texture*               skybox = nullptr;
     std::vector<MeshDraw>        meshes;

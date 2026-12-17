@@ -21,6 +21,7 @@ public:
     void pipeline_barrier(const BarrierBatch& barriers) override;
     void copy_image_to_buffer(const rhi::Image& src, rhi::Buffer& dst,
                               const ImageBufferCopyRegion& region) override;
+    void generate_mipmaps(rhi::Image& image) override;
     void begin_rendering(RenderingInfo info) override;
     void end_rendering() override;
     void end() override;

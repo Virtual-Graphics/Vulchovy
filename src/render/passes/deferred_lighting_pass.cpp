@@ -42,6 +42,7 @@ constexpr std::uint32_t kShadowMapSlot   = 5;
 constexpr std::uint32_t kIrradianceSlot  = 6;
 constexpr std::uint32_t kPrefilterSlot   = 7;
 constexpr std::uint32_t kBrdfLutSlot     = 8;
+constexpr std::uint32_t kAoMapSlot       = 9;
 
 glm::vec3 srgb_to_linear(const glm::vec3& c) {
     return glm::pow(glm::max(c, glm::vec3(0.0f)), glm::vec3(2.2f));
@@ -97,6 +98,7 @@ void DeferredLightingPass::add_to_graph(fg::FrameGraph& graph, fg::Blackboard& b
         fg::ImageHandle material;
         fg::ImageHandle emissive;
         fg::ImageHandle shadow_map;
+        fg::ImageHandle ao_map;
         std::array<glm::mat4, kShadowCascadeCount> cascade_view_proj{};
         glm::vec4       cascade_splits{ 0.0f };
         glm::vec4       cascade_texel_sizes{ 0.0f };
@@ -120,6 +122,11 @@ void DeferredLightingPass::add_to_graph(fg::FrameGraph& graph, fg::Blackboard& b
             }
             if (const auto* ibl = blackboard.try_get<IBLData>()) {
                 data.ibl = *ibl;
+            }
+            if (const auto* ao = blackboard.try_get<AOData>()) {
+                if (ao->ao_map) {
+                    data.ao_map = builder.read(ao->ao_map, rhi::ResourceUsage::FragmentShaderRead);
+                }
             }
 
             const auto& main = blackboard.get<MainTargetData>();
@@ -166,11 +173,12 @@ void DeferredLightingPass::add_to_graph(fg::FrameGraph& graph, fg::Blackboard& b
             const bool has_ibl = data.ibl.irradiance_view != nullptr &&
                                  data.ibl.prefilter_view != nullptr &&
                                  data.ibl.brdf_lut_view != nullptr;
+            const bool has_ao = static_cast<bool>(data.ao_map);
             ubo.ibl_params = {
                 has_ibl ? 1.0f : 0.0f,
                 render_data.environment_.ibl_intensity_,
                 data.ibl.max_prefilter_lod,
-                0.0f,
+                has_ao ? 1.0f : 0.0f,
             };
 
             ctx.push_uniform(kSceneUboBinding, ubo);
@@ -187,6 +195,9 @@ void DeferredLightingPass::add_to_graph(fg::FrameGraph& graph, fg::Blackboard& b
                 cmd.bind_sampled_image(kIrradianceSlot, *data.ibl.irradiance_view, *ibl_cube_sampler_);
                 cmd.bind_sampled_image(kPrefilterSlot,  *data.ibl.prefilter_view,  *ibl_cube_sampler_);
                 cmd.bind_sampled_image(kBrdfLutSlot,    *data.ibl.brdf_lut_view,   *brdf_lut_sampler_);
+            }
+            if (has_ao) {
+                cmd.bind_sampled_image(kAoMapSlot, res.sampled_view(data.ao_map), *gbuffer_sampler_);
             }
 
             cmd.draw(3);

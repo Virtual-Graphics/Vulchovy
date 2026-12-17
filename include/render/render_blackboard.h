@@ -35,6 +35,7 @@ struct GBufferData {
     fg::ImageHandle albedo;   // RGBA8UNorm:  rgb = sRGB albedo, a = ao
     fg::ImageHandle material; // RGBA8UNorm:  r = metallic, g = roughness
     fg::ImageHandle emissive; // RGBA16Float: rgb = linear HDR emissive
+    fg::ImageHandle velocity; // RG16Float:   xy = UV-space motion vector (curr - prev)
     fg::ImageHandle depth;    // Scene depth buffer
 };
 
@@ -43,6 +44,10 @@ struct IBLData {
     const rhi::ImageView* prefilter_view    = nullptr;
     const rhi::ImageView* brdf_lut_view     = nullptr;
     float                 max_prefilter_lod = 0.0f;
+};
+
+struct AOData {
+    fg::ImageHandle ao_map; // R8UNorm: screen-space visibility in [0, 1]
 };
 
 // Convenience helpers to import render targets into a FrameGraph as MainTargetData.

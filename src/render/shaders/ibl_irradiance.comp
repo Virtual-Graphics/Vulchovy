@@ -31,14 +31,16 @@ void main() {
     up = normalize(cross(N, right));
 
     vec3 irradiance = vec3(0.0);
-    float sample_delta = 0.05;
+    float sample_delta = 0.025;
+    float env_size = float(textureSize(u_env_cube, 0).x);
+    float mip_level = max(log2(env_size * sample_delta / (0.5 * kPi)), 0.0);
     float sample_count = 0.0;
 
     for (float phi = 0.0; phi < 2.0 * kPi; phi += sample_delta) {
         for (float theta = 0.0; theta < 0.5 * kPi; theta += sample_delta) {
             vec3 tangent_sample = vec3(sin(theta) * cos(phi), sin(theta) * sin(phi), cos(theta));
             vec3 sample_vec = tangent_sample.x * right + tangent_sample.y * up + tangent_sample.z * N;
-            irradiance += texture(u_env_cube, sample_vec).rgb * cos(theta) * sin(theta);
+            irradiance += textureLod(u_env_cube, sample_vec, mip_level).rgb * cos(theta) * sin(theta);
             sample_count += 1.0;
         }
     }
