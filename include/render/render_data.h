@@ -57,6 +57,8 @@ struct Environment {
     bool               ao_enabled_      = true;
     float              ao_radius_       = 0.5f;
     float              ao_intensity_    = 1.0f;
+    bool               cas_enabled_     = false;
+    float              cas_sharpness_   = 0.5f;
 };
 
 // A single mesh draw: transform + GPU resource handles.

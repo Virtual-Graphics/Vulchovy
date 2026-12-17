@@ -5,6 +5,7 @@
 #include "render/frame_graph/transient_pool.h"
 #include "render/ibl_baker.h"
 #include "render/passes/bloom_pass.h"
+#include "render/passes/cas_pass.h"
 #include "render/passes/debug_pass.h"
 #include "render/passes/deferred_lighting_pass.h"
 #include "render/passes/fxaa_pass.h"
@@ -117,6 +118,7 @@ private:
     BloomPass            bloom_pass_;
     ToneMappingPass      tone_mapping_pass_;
     FXAAPass             fxaa_pass_;
+    CASPass              cas_pass_;
     GridPass             grid_pass_;
     DebugPass            debug_pass_;
     PickPass             pick_pass_;

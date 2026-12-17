@@ -162,6 +162,7 @@ Renderer::Renderer(rhi::Device& device)
       bloom_pass_(device),
       tone_mapping_pass_(device),
       fxaa_pass_(device),
+      cas_pass_(device),
       grid_pass_(device),
       debug_pass_(device),
       pick_pass_(device),
@@ -222,6 +223,7 @@ void Renderer::add_scene_passes(fg::FrameGraph& graph, fg::Blackboard& blackboar
     const bool use_taa             = data.environment_.anti_aliasing_ == AntiAliasingMode::TAA;
     const bool use_fxaa            = data.environment_.anti_aliasing_ == AntiAliasingMode::FXAA;
     const bool use_ao              = data.environment_.ao_enabled_;
+    const bool use_cas             = data.environment_.cas_enabled_ && data.environment_.cas_sharpness_ > 0.0f;
     if (use_taa != (last_aa_mode_ == AntiAliasingMode::TAA)) {
         reset_temporal_history();
     }
@@ -258,6 +260,7 @@ void Renderer::add_scene_passes(fg::FrameGraph& graph, fg::Blackboard& blackboar
     }
     fg::ImageHandle hdr_color{};
     fg::ImageHandle ldr_color{};
+    fg::ImageHandle fxaa_color{};
     fg::ImageHandle scene_depth = output_target.depth;
     struct Empty {};
     graph.add_pass<Empty>("SceneTargets",
@@ -266,8 +269,14 @@ void Renderer::add_scene_passes(fg::FrameGraph& graph, fg::Blackboard& blackboar
                 .format = rhi::ImageFormat::RGBA16Float,
                 .extent = { output_target.width, output_target.height, 1 },
             });
-            if (use_fxaa) {
+            if (use_fxaa || use_cas) {
                 ldr_color = builder.create_image("LDRSceneColor", {
+                    .format = rhi::ImageFormat::RGBA8UNorm,
+                    .extent = { output_target.width, output_target.height, 1 },
+                });
+            }
+            if (use_fxaa && use_cas) {
+                fxaa_color = builder.create_image("FXAASceneColor", {
                     .format = rhi::ImageFormat::RGBA8UNorm,
                     .extent = { output_target.width, output_target.height, 1 },
                 });
@@ -334,13 +343,18 @@ void Renderer::add_scene_passes(fg::FrameGraph& graph, fg::Blackboard& blackboar
         bloom_chain = bloom_pass_.add_to_graph(graph, hdr_color, output_target.width, output_target.height,
                                                data.environment_.bloom_threshold_);
     }
-    const fg::ImageHandle tone_map_output = use_fxaa ? ldr_color : output_target.color;
+    const fg::ImageHandle tone_map_output = (use_fxaa || use_cas) ? ldr_color : output_target.color;
     tone_mapping_pass_.add_to_graph(
         graph, hdr_color, bloom_chain, tone_map_output, data.environment_.exposure_,
         use_bloom ? data.environment_.bloom_intensity_ : 0.0f,
         data.environment_.hdr_enabled_);
     if (use_fxaa) {
-        fxaa_pass_.add_to_graph(graph, ldr_color, output_target.color, output_target.width, output_target.height);
+        fxaa_pass_.add_to_graph(graph, ldr_color, use_cas ? fxaa_color : output_target.color,
+                                output_target.width, output_target.height);
+    }
+    if (use_cas) {
+        cas_pass_.add_to_graph(graph, use_fxaa ? fxaa_color : ldr_color, output_target.color,
+                               output_target.width, output_target.height, data.environment_.cas_sharpness_);
     }
 }
 

@@ -14,7 +14,7 @@ if(NOT TARGET glm::glm)
 endif()
 add_subdirectory(third_party/glad)
 
-foreach(shader IN ITEMS gbuffer.vert gbuffer.frag deferred_lighting.frag transparent.vert transparent.frag shadow.vert shadow.frag sprite.vert sprite.frag pick_mesh.vert pick_mesh.frag pick_sprite.vert pick_sprite.frag debug_line.vert debug_line.frag editor_grid.vert editor_grid.frag skybox.vert skybox.frag fullscreen.vert bloom_prefilter.frag bloom_downsample.frag bloom_upsample.frag tone_mapping.frag fxaa.frag taa.frag gtao.frag gtao_denoise.frag ibl_brdf_lut.comp ibl_equirect_to_cube.comp ibl_irradiance.comp ibl_prefilter.comp)
+foreach(shader IN ITEMS gbuffer.vert gbuffer.frag deferred_lighting.frag transparent.vert transparent.frag shadow.vert shadow.frag sprite.vert sprite.frag pick_mesh.vert pick_mesh.frag pick_sprite.vert pick_sprite.frag debug_line.vert debug_line.frag editor_grid.vert editor_grid.frag skybox.vert skybox.frag fullscreen.vert bloom_prefilter.frag bloom_downsample.frag bloom_upsample.frag tone_mapping.frag fxaa.frag taa.frag gtao.frag gtao_denoise.frag cas.frag ibl_brdf_lut.comp ibl_equirect_to_cube.comp ibl_irradiance.comp ibl_prefilter.comp)
     set(shader_path "${CMAKE_CURRENT_SOURCE_DIR}/src/render/shaders/${shader}")
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${shader_path}")
     string(MAKE_C_IDENTIFIER "${shader}" shader_identifier)
@@ -60,6 +60,7 @@ add_library(vulchovy STATIC
     src/render/resources/resource_manager.cpp
     src/render/resources/texture.cpp
     src/render/passes/bloom_pass.cpp
+    src/render/passes/cas_pass.cpp
     src/render/passes/debug_pass.cpp
     src/render/passes/deferred_lighting_pass.cpp
     src/render/passes/fxaa_pass.cpp
