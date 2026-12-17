@@ -177,8 +177,8 @@ void DebugDraw::draw_frustum(const glm::mat4& view_proj, const glm::vec4& color,
 
 void DebugDraw::draw_axes(const glm::vec3& origin, float size, bool depth_tested) {
     draw_line(origin, origin + glm::vec3(size, 0.0f, 0.0f), { 0.95f, 0.25f, 0.25f, 1.0f }, depth_tested);
-    draw_line(origin, origin + glm::vec3(0.0f, size, 0.0f), { 0.25f, 0.90f, 0.35f, 1.0f }, depth_tested);
-    draw_line(origin, origin + glm::vec3(0.0f, 0.0f, size), { 0.28f, 0.52f, 0.95f, 1.0f }, depth_tested);
+    draw_line(origin, origin + glm::vec3(0.0f, size, 0.0f), { 0.28f, 0.52f, 0.95f, 1.0f }, depth_tested);
+    draw_line(origin, origin + glm::vec3(0.0f, 0.0f, size), { 0.25f, 0.90f, 0.35f, 1.0f }, depth_tested);
 }
 
 std::vector<DebugLine> DebugDraw::take_lines() {
