@@ -46,6 +46,10 @@ struct IBLData {
     float                 max_prefilter_lod = 0.0f;
 };
 
+struct AOData {
+    fg::ImageHandle ao_map; // R8UNorm: screen-space visibility in [0, 1]
+};
+
 // Convenience helpers to import render targets into a FrameGraph as MainTargetData.
 inline MainTargetData import_render_attachments(
     fg::FrameGraph& graph, std::string_view name, const RenderAttachments& attachments,

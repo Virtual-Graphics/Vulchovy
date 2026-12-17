@@ -153,6 +153,7 @@ Renderer::Renderer(rhi::Device& device)
       shadow_pass_(device),
       ibl_baker_(device),
       gbuffer_pass_(device),
+      gtao_pass_(device),
       deferred_lighting_pass_(device),
       skybox_pass_(device),
       transparent_pass_(device),
@@ -204,6 +205,7 @@ void Renderer::reset_temporal_history() {
     taa_frame_index_    = 0;
     prev_entity_transforms_.clear();
     taa_pass_.reset_history();
+    gtao_pass_.reset_history();
 }
 
 void Renderer::add_scene_passes(fg::FrameGraph& graph, fg::Blackboard& blackboard, const RenderData& data) {
@@ -219,10 +221,15 @@ void Renderer::add_scene_passes(fg::FrameGraph& graph, fg::Blackboard& blackboar
     const bool use_transient_depth = output_target.is_backbuffer || !output_target.depth;
     const bool use_taa             = data.environment_.anti_aliasing_ == AntiAliasingMode::TAA;
     const bool use_fxaa            = data.environment_.anti_aliasing_ == AntiAliasingMode::FXAA;
+    const bool use_ao              = data.environment_.ao_enabled_;
     if (use_taa != (last_aa_mode_ == AntiAliasingMode::TAA)) {
         reset_temporal_history();
     }
-    last_aa_mode_ = data.environment_.anti_aliasing_;
+    if (use_ao != last_ao_enabled_) {
+        gtao_pass_.reset_history();
+    }
+    last_aa_mode_    = data.environment_.anti_aliasing_;
+    last_ao_enabled_ = use_ao;
 
     const glm::mat4 unjittered_vp = data.camera_.projection_ * data.camera_.view_;
     glm::mat4 jittered_proj       = data.camera_.projection_;
@@ -283,6 +290,18 @@ void Renderer::add_scene_passes(fg::FrameGraph& graph, fg::Blackboard& blackboar
     shadow_pass_.add_to_graph(graph, blackboard, resolved);
     ibl_baker_.add_to_graph(graph, blackboard, resolved);
     gbuffer_pass_.add_to_graph(graph, blackboard, resolved);
+    if (use_ao) {
+        const auto& gbuffer = blackboard.get<GBufferData>();
+        const fg::ImageHandle ao_map = gtao_pass_.add_to_graph(
+            graph, gbuffer.depth, gbuffer.normal, gbuffer.velocity,
+            output_target.width, output_target.height,
+            jittered_proj, data.camera_.view_,
+            data.environment_.ao_radius_, data.environment_.ao_intensity_,
+            taa_frame_index_, use_taa, resolved->has_prev_view_proj);
+        if (ao_map) {
+            blackboard.set<AOData>(AOData{ .ao_map = ao_map });
+        }
+    }
     deferred_lighting_pass_.add_to_graph(graph, blackboard, resolved);
     skybox_pass_.add_to_graph(graph, blackboard, resolved);
     transparent_pass_.add_to_graph(graph, blackboard, resolved);

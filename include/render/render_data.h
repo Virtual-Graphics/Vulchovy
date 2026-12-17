@@ -54,6 +54,9 @@ struct Environment {
     float              exposure_        = 1.0f;
     float              ibl_intensity_   = 1.0f;
     AntiAliasingMode   anti_aliasing_   = AntiAliasingMode::FXAA;
+    bool               ao_enabled_      = true;
+    float              ao_radius_       = 0.5f;
+    float              ao_intensity_    = 1.0f;
 };
 
 // A single mesh draw: transform + GPU resource handles.

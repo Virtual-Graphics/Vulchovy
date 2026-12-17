@@ -10,6 +10,7 @@
 #include "render/passes/fxaa_pass.h"
 #include "render/passes/gbuffer_pass.h"
 #include "render/passes/grid_pass.h"
+#include "render/passes/gtao_pass.h"
 #include "render/passes/pick_pass.h"
 #include "render/passes/shadow_pass.h"
 #include "render/passes/skybox_pass.h"
@@ -107,6 +108,7 @@ private:
     ShadowPass           shadow_pass_;
     IBLBaker             ibl_baker_;
     GBufferPass          gbuffer_pass_;
+    GTAOPass             gtao_pass_;
     DeferredLightingPass deferred_lighting_pass_;
     SkyboxPass           skybox_pass_;
     TransparentPass      transparent_pass_;
@@ -128,6 +130,7 @@ private:
     glm::mat4                                   prev_view_proj_{ 1.0f };
     bool                                        has_prev_view_proj_ = false;
     AntiAliasingMode                            last_aa_mode_       = AntiAliasingMode::None;
+    bool                                        last_ao_enabled_    = false;
     std::unordered_map<std::uint32_t, glm::mat4> prev_entity_transforms_;
     bool              frame_failed_ = false;
 };
