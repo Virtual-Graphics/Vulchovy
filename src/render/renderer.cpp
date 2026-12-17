@@ -147,6 +147,7 @@ Renderer::Renderer(rhi::Device& device)
       sprite_pass_(device),
       bloom_pass_(device),
       tone_mapping_pass_(device),
+      fxaa_pass_(device),
       grid_pass_(device),
       debug_pass_(device),
       pick_pass_(device),
@@ -196,7 +197,9 @@ void Renderer::add_scene_passes(fg::FrameGraph& graph, fg::Blackboard& blackboar
     }
 
     const bool use_transient_depth = output_target.is_backbuffer || !output_target.depth;
+    const bool use_fxaa            = data.environment_.fxaa_enabled_;
     fg::ImageHandle hdr_color{};
+    fg::ImageHandle ldr_color{};
     fg::ImageHandle scene_depth = output_target.depth;
     struct Empty {};
     graph.add_pass<Empty>("SceneTargets",
@@ -205,6 +208,12 @@ void Renderer::add_scene_passes(fg::FrameGraph& graph, fg::Blackboard& blackboar
                 .format = rhi::ImageFormat::RGBA16Float,
                 .extent = { output_target.width, output_target.height, 1 },
             });
+            if (use_fxaa) {
+                ldr_color = builder.create_image("LDRSceneColor", {
+                    .format = rhi::ImageFormat::RGBA8UNorm,
+                    .extent = { output_target.width, output_target.height, 1 },
+                });
+            }
             if (use_transient_depth) {
                 scene_depth = builder.create_image("SceneDepth", {
                     .format = rhi::ImageFormat::D32Float,
@@ -235,10 +244,14 @@ void Renderer::add_scene_passes(fg::FrameGraph& graph, fg::Blackboard& blackboar
         bloom_chain = bloom_pass_.add_to_graph(graph, hdr_color, output_target.width, output_target.height,
                                                data.environment_.bloom_threshold_);
     }
+    const fg::ImageHandle tone_map_output = use_fxaa ? ldr_color : output_target.color;
     tone_mapping_pass_.add_to_graph(
-        graph, hdr_color, bloom_chain, output_target.color, data.environment_.exposure_,
+        graph, hdr_color, bloom_chain, tone_map_output, data.environment_.exposure_,
         use_bloom ? data.environment_.bloom_intensity_ : 0.0f,
         data.environment_.hdr_enabled_);
+    if (use_fxaa) {
+        fxaa_pass_.add_to_graph(graph, ldr_color, output_target.color, output_target.width, output_target.height);
+    }
 }
 
 void Renderer::add_pick_passes(fg::FrameGraph& graph, fg::Blackboard& blackboard, const RenderData& data,

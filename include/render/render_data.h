@@ -47,6 +47,7 @@ struct Environment {
     float         bloom_intensity_ = 0.35f;
     float         exposure_        = 1.0f;
     float         ibl_intensity_   = 1.0f;
+    bool          fxaa_enabled_    = true;
 };
 
 // A single mesh draw: transform + GPU resource handles.

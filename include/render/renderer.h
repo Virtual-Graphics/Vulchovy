@@ -7,6 +7,7 @@
 #include "render/passes/bloom_pass.h"
 #include "render/passes/debug_pass.h"
 #include "render/passes/deferred_lighting_pass.h"
+#include "render/passes/fxaa_pass.h"
 #include "render/passes/gbuffer_pass.h"
 #include "render/passes/grid_pass.h"
 #include "render/passes/pick_pass.h"
@@ -107,6 +108,7 @@ private:
     SpritePass           sprite_pass_;
     BloomPass            bloom_pass_;
     ToneMappingPass      tone_mapping_pass_;
+    FXAAPass             fxaa_pass_;
     GridPass             grid_pass_;
     DebugPass            debug_pass_;
     PickPass             pick_pass_;
