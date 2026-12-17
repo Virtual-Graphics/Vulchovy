@@ -34,6 +34,9 @@ public:
     virtual void pipeline_barrier(const BarrierBatch& barriers) = 0;
     // Must be called outside begin_rendering()/end_rendering().
     virtual void copy_image_to_buffer(const Image& src, Buffer& dst, const ImageBufferCopyRegion& region) = 0;
+    // Generates mip levels 1..N-1 from mip 0 for a color image created with mip_levels > 1.
+    // Must be called outside begin_rendering()/end_rendering().
+    virtual void generate_mipmaps(Image& image) = 0;
     virtual void begin_rendering(RenderingInfo info) = 0;
     virtual void end_rendering() = 0;
     virtual void end() = 0;

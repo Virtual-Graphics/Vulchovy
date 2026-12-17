@@ -217,16 +217,22 @@ void main() {
     if (u_ibl_params.x > 0.5) {
         float NdotV = max(dot(N, V), 0.0);
         vec3 F = fresnel_schlick_roughness(NdotV, F0, roughness);
-        vec3 kD = (vec3(1.0) - F) * (1.0 - metallic);
         vec3 irradiance = texture(u_irradiance_map, N).rgb;
-        vec3 diffuse_ibl = irradiance * albedo;
 
         vec3 R = reflect(-V, N);
         vec3 prefiltered = textureLod(u_prefilter_map, R, roughness * u_ibl_params.z).rgb;
         vec2 brdf = texture(u_brdf_lut, vec2(NdotV, roughness)).rg;
-        vec3 specular_ibl = prefiltered * (F * brdf.x + brdf.y);
 
-        ambient = (kD * diffuse_ibl + specular_ibl) * ao * u_ibl_params.y;
+        // Kulla-Conty multiple-scattering energy compensation (Fdez-Aguera 2019).
+        vec3 FssEss = F * brdf.x + brdf.y;
+        float Ems = max(1.0 - (brdf.x + brdf.y), 0.0);
+        vec3 Favg = F0 + (1.0 - F0) / 21.0;
+        vec3 FmsEms = FssEss * Favg * Ems / max(vec3(1.0) - Ems * Favg, vec3(0.0001));
+        vec3 kD = max(vec3(1.0) - FssEss - FmsEms, vec3(0.0)) * (1.0 - metallic);
+
+        vec3 specular_ibl = FssEss * prefiltered + FmsEms * irradiance;
+        vec3 diffuse_ibl = kD * albedo * irradiance;
+        ambient = (diffuse_ibl + specular_ibl) * ao * u_ibl_params.y;
     } else {
         ambient = u_ambient_color.rgb * albedo * ao * (1.0 - metallic * 0.5);
     }

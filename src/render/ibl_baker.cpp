@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <glm/geometric.hpp>
 
 namespace vulchovy::render {
@@ -19,7 +20,7 @@ struct alignas(16) EquirectToCubeUBO {
 };
 
 struct alignas(16) PrefilterUBO {
-    glm::vec4 params; // x = roughness
+    glm::vec4 params; // x = roughness, y = env_resolution
 };
 
 constexpr std::uint32_t kWorkgroupSize = 8;
@@ -80,12 +81,13 @@ void IBLBaker::ensure_resources() {
     brdf_lut_storage_view_ = device_.create_default_image_view(brdf_lut_, rhi::ImageViewUsage::Storage);
     brdf_lut_sampled_view_ = device_.create_default_image_view(brdf_lut_, rhi::ImageViewUsage::Sampled);
 
+    const std::uint32_t env_mip_levels = std::bit_width(kEnvSize);
     env_cube_ = device_.create_image({
         .format          = rhi::ImageFormat::RGBA16Float,
         .extent          = { kEnvSize, kEnvSize, 1 },
-        .mip_levels      = 1,
+        .mip_levels      = env_mip_levels,
         .array_layers    = 6,
-        .usage           = storage_sampled,
+        .usage           = storage_sampled | rhi::ImageUsage::TransferSource | rhi::ImageUsage::TransferDestination,
         .cube_compatible = true,
         .debug_name      = "IBLEnvCube",
     });
@@ -183,12 +185,21 @@ void IBLBaker::add_to_graph(fg::FrameGraph& graph, fg::Blackboard& blackboard,
                     });
                     cmd.dispatch(dispatch_groups(kEnvSize), dispatch_groups(kEnvSize), 6);
 
-                    const rhi::ImageBarrier env_barrier{
+                    const rhi::ImageBarrier env_to_transfer{
                         .image  = env_cube_.get(),
                         .before = rhi::ResourceUsage::ComputeShaderWrite,
+                        .after  = rhi::ResourceUsage::TransferDst,
+                    };
+                    cmd.pipeline_barrier({ .images = std::span{ &env_to_transfer, 1 } });
+
+                    cmd.generate_mipmaps(*env_cube_);
+
+                    const rhi::ImageBarrier env_to_read{
+                        .image  = env_cube_.get(),
+                        .before = rhi::ResourceUsage::TransferDst,
                         .after  = rhi::ResourceUsage::ComputeShaderRead,
                     };
-                    cmd.pipeline_barrier({ .images = std::span{ &env_barrier, 1 } });
+                    cmd.pipeline_barrier({ .images = std::span{ &env_to_read, 1 } });
 
                     // 2. EnvCubeMap -> IrradianceCubeMap
                     cmd.bind_compute_pipeline(*irradiance_pipeline_);
@@ -202,7 +213,7 @@ void IBLBaker::add_to_graph(fg::FrameGraph& graph, fg::Blackboard& blackboard,
                     for (std::uint32_t mip = 0; mip < kPrefilterMipLevels; ++mip) {
                         const std::uint32_t mip_size = std::max(1u, kPrefilterSize >> mip);
                         const float roughness = static_cast<float>(mip) / static_cast<float>(kPrefilterMipLevels - 1u);
-                        ctx.push_uniform(0, PrefilterUBO{ { roughness, 0.0f, 0.0f, 0.0f } });
+                        ctx.push_uniform(0, PrefilterUBO{ { roughness, static_cast<float>(kEnvSize), 0.0f, 0.0f } });
                         cmd.bind_storage_image(0, *prefilter_storage_views_[mip]);
                         cmd.dispatch(dispatch_groups(mip_size), dispatch_groups(mip_size), 6);
                     }
