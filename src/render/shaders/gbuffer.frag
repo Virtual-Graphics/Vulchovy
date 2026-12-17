@@ -59,14 +59,24 @@ void main() {
         discard;
     }
 
+    vec3 world_n = compute_world_normal();
+
     vec4 mr = texture(u_metallic_roughness_map, v_uv);
     float metallic  = clamp(u_pbr_factors.x * mr.b, 0.0, 1.0);
     float roughness = clamp(u_pbr_factors.y * mr.g, 0.04, 1.0);
+
+    // Geometric specular anti-aliasing (Kaplanyan & Hill 2016 / Filament):
+    // widen roughness where screen-space normal variance is high (distant thin geometry & bump maps).
+    vec3 dndu = dFdx(world_n);
+    vec3 dndv = dFdy(world_n);
+    float normal_variance = clamp(0.25 * (dot(dndu, dndu) + dot(dndv, dndv)), 0.0, 0.18);
+    roughness = sqrt(clamp(roughness * roughness + normal_variance, 0.0016, 1.0));
+
     float ao        = mix(1.0, texture(u_occlusion_map, v_uv).r, clamp(u_pbr_factors.w, 0.0, 1.0));
     vec3 emissive   = max(u_emissive_alpha.rgb * texture(u_emissive_map, v_uv).rgb, vec3(0.0));
 
     g_position  = vec4(v_world_pos, 1.0);
-    g_normal    = vec4(compute_world_normal(), 0.0);
+    g_normal    = vec4(world_n, 0.0);
     g_albedo_ao = vec4(clamp(base_color.rgb, 0.0, 1.0), clamp(ao, 0.0, 1.0));
     g_material  = vec4(metallic, roughness, 0.0, 0.0);
     g_emissive  = vec4(emissive, 0.0);

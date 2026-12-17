@@ -19,7 +19,7 @@ constexpr std::uint32_t kCurrentSlot     = 0;
 constexpr std::uint32_t kHistorySlot     = 1;
 constexpr std::uint32_t kVelocitySlot    = 2;
 constexpr std::uint32_t kDepthSlot       = 3;
-constexpr float         kDefaultBlend    = 0.1f;
+constexpr float         kDefaultBlend    = 0.05f;
 
 } // namespace
 

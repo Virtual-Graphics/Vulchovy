@@ -236,7 +236,7 @@ void Renderer::add_scene_passes(fg::FrameGraph& graph, fg::Blackboard& blackboar
     const glm::mat4 unjittered_vp = data.camera_.projection_ * data.camera_.view_;
     glm::mat4 jittered_proj       = data.camera_.projection_;
     if (use_taa) {
-        const std::uint64_t sample_idx = (taa_frame_index_ % 16u) + 1u;
+        const std::uint64_t sample_idx = (taa_frame_index_ % 8u) + 1u;
         const float jitter_x = (halton(sample_idx, 2u) - 0.5f) * 2.0f / static_cast<float>(output_target.width);
         const float jitter_y = (halton(sample_idx, 3u) - 0.5f) * 2.0f / static_cast<float>(output_target.height);
         jittered_proj[2][0] += jitter_x;
