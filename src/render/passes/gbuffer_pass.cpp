@@ -12,11 +12,14 @@ namespace {
 
 struct alignas(16) CameraUBO {
     glm::mat4 view_proj;
+    glm::mat4 unjittered_view_proj;
+    glm::mat4 prev_view_proj;
     glm::vec4 position;
 };
 
 struct alignas(16) PerDrawUBO {
     glm::mat4 model;
+    glm::mat4 prev_model;
     glm::mat4 normal_matrix;
     glm::vec4 base_color_factor;
     glm::vec4 pbr_factors;
@@ -72,12 +75,17 @@ void GBufferPass::add_to_graph(fg::FrameGraph& graph, fg::Blackboard& blackboard
                 .format = rhi::ImageFormat::RGBA16Float,
                 .extent = extent,
             });
+            gbuffer.velocity = builder.create_image("GBufferVelocity", {
+                .format = rhi::ImageFormat::RG16Float,
+                .extent = extent,
+            });
 
             builder.write_color(0, gbuffer.position, { .load = rhi::LoadOp::Clear, .clear = { 0.0f, 0.0f, 0.0f, 0.0f } });
             builder.write_color(1, gbuffer.normal,   { .load = rhi::LoadOp::Clear, .clear = { 0.0f, 0.0f, 0.0f, 0.0f } });
             builder.write_color(2, gbuffer.albedo,   { .load = rhi::LoadOp::Clear, .clear = { 0.0f, 0.0f, 0.0f, 1.0f } });
             builder.write_color(3, gbuffer.material, { .load = rhi::LoadOp::Clear, .clear = { 0.0f, 0.5f, 0.0f, 0.0f } });
             builder.write_color(4, gbuffer.emissive, { .load = rhi::LoadOp::Clear, .clear = { 0.0f, 0.0f, 0.0f, 0.0f } });
+            builder.write_color(5, gbuffer.velocity, { .load = rhi::LoadOp::Clear, .clear = { 0.0f, 0.0f, 0.0f, 0.0f } });
 
             if (main.depth) {
                 gbuffer.depth = main.depth;
@@ -89,7 +97,9 @@ void GBufferPass::add_to_graph(fg::FrameGraph& graph, fg::Blackboard& blackboard
 
             const auto& render_data = scene->data;
             ctx.push_uniform(kCameraBinding, CameraUBO{
-                render_data.camera_.projection_ * render_data.camera_.view_,
+                scene->jittered_view_proj,
+                scene->unjittered_view_proj,
+                scene->prev_view_proj,
                 glm::vec4(render_data.camera_.position_, 1.0f),
             });
 
@@ -133,6 +143,7 @@ void GBufferPass::add_to_graph(fg::FrameGraph& graph, fg::Blackboard& blackboard
 
                 ctx.push_uniform(kPerDrawBinding, PerDrawUBO{
                     .model             = m.world_transform,
+                    .prev_model        = m.prev_world_transform,
                     .normal_matrix     = m.normal_matrix,
                     .base_color_factor = m.material.base_color_factor_,
                     .pbr_factors       = glm::vec4(m.material.metallic_factor_, m.material.roughness_factor_,

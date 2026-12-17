@@ -110,7 +110,7 @@ void SpritePass::add_to_graph(fg::FrameGraph& graph, fg::Blackboard& blackboard,
 
             const auto& render_data = scene->data;
             ctx.push_uniform(kCameraBinding, CameraUBO{
-                render_data.camera_.projection_ * render_data.camera_.view_,
+                scene->jittered_view_proj,
                 glm::vec4(render_data.camera_.position_, 1.0f),
             });
 

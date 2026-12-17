@@ -4,12 +4,15 @@ layout (location = 0) in vec3 v_world_pos;
 layout (location = 1) in vec3 v_normal;
 layout (location = 2) in vec2 v_uv;
 layout (location = 3) in vec4 v_tangent;
+layout (location = 4) in vec4 v_curr_clip;
+layout (location = 5) in vec4 v_prev_clip;
 
 layout (location = 0) out vec4 g_position;
 layout (location = 1) out vec4 g_normal;
 layout (location = 2) out vec4 g_albedo_ao;
 layout (location = 3) out vec4 g_material;
 layout (location = 4) out vec4 g_emissive;
+layout (location = 5) out vec2 g_velocity;
 
 layout (binding = 0) uniform sampler2D u_base_color_map;
 layout (binding = 1) uniform sampler2D u_metallic_roughness_map;
@@ -19,6 +22,7 @@ layout (binding = 4) uniform sampler2D u_emissive_map;
 
 layout (std140, binding = 1) uniform PerDrawBlock {
     mat4 u_model;
+    mat4 u_prev_model;
     mat4 u_normal_matrix;
     vec4 u_base_color_factor; // linear RGBA
     vec4 u_pbr_factors;       // x = metallic, y = roughness, z = normal_scale, w = occlusion_strength
@@ -66,4 +70,8 @@ void main() {
     g_albedo_ao = vec4(clamp(base_color.rgb, 0.0, 1.0), clamp(ao, 0.0, 1.0));
     g_material  = vec4(metallic, roughness, 0.0, 0.0);
     g_emissive  = vec4(emissive, 0.0);
+
+    vec2 curr_ndc = v_curr_clip.xy / max(v_curr_clip.w, 1e-6);
+    vec2 prev_ndc = v_prev_clip.xy / max(v_prev_clip.w, 1e-6);
+    g_velocity    = (curr_ndc - prev_ndc) * 0.5;
 }

@@ -55,7 +55,7 @@ void SkyboxPass::add_to_graph(fg::FrameGraph& graph, fg::Blackboard& blackboard,
             cmd.bind_pipeline(get_or_create_pipeline(ctx.device(), res.attachment_formats()));
 
             const auto& render_data = scene->data;
-            const glm::mat4 view_proj = render_data.camera_.projection_ * render_data.camera_.view_;
+            const glm::mat4 view_proj = scene->jittered_view_proj;
 
             glm::vec4 sun_dir{ 0.0f };
             glm::vec4 sun_col{ 0.0f };

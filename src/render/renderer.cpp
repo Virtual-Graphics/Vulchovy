@@ -15,6 +15,18 @@
 namespace vulchovy::render {
 namespace {
 
+float halton(std::uint64_t index, std::uint32_t base) noexcept {
+    float f = 1.0f;
+    float r = 0.0f;
+    std::uint64_t i = index;
+    while (i > 0u) {
+        f /= static_cast<float>(base);
+        r += f * static_cast<float>(i % base);
+        i /= base;
+    }
+    return r;
+}
+
 const Texture* resolve_texture_or_default(const ResourceManager& resources, TextureHandle handle, const Texture& fallback) {
     if (handle.value_ == 0) return &fallback;
     const auto* tex = resources.find_texture(handle);
@@ -145,6 +157,7 @@ Renderer::Renderer(rhi::Device& device)
       skybox_pass_(device),
       transparent_pass_(device),
       sprite_pass_(device),
+      taa_pass_(device),
       bloom_pass_(device),
       tone_mapping_pass_(device),
       fxaa_pass_(device),
@@ -186,6 +199,13 @@ void Renderer::abort_frame() {
     frame_failed_ = false;
 }
 
+void Renderer::reset_temporal_history() {
+    has_prev_view_proj_ = false;
+    taa_frame_index_    = 0;
+    prev_entity_transforms_.clear();
+    taa_pass_.reset_history();
+}
+
 void Renderer::add_scene_passes(fg::FrameGraph& graph, fg::Blackboard& blackboard, const RenderData& data) {
     // Handle resolution & validation happens before recording; invalid handles leave the command buffer untouched.
     auto stats    = std::make_shared<RenderStats>();
@@ -197,7 +217,38 @@ void Renderer::add_scene_passes(fg::FrameGraph& graph, fg::Blackboard& blackboar
     }
 
     const bool use_transient_depth = output_target.is_backbuffer || !output_target.depth;
-    const bool use_fxaa            = data.environment_.fxaa_enabled_;
+    const bool use_taa             = data.environment_.anti_aliasing_ == AntiAliasingMode::TAA;
+    const bool use_fxaa            = data.environment_.anti_aliasing_ == AntiAliasingMode::FXAA;
+    if (use_taa != (last_aa_mode_ == AntiAliasingMode::TAA)) {
+        reset_temporal_history();
+    }
+    last_aa_mode_ = data.environment_.anti_aliasing_;
+
+    const glm::mat4 unjittered_vp = data.camera_.projection_ * data.camera_.view_;
+    glm::mat4 jittered_proj       = data.camera_.projection_;
+    if (use_taa) {
+        const std::uint64_t sample_idx = (taa_frame_index_ % 16u) + 1u;
+        const float jitter_x = (halton(sample_idx, 2u) - 0.5f) * 2.0f / static_cast<float>(output_target.width);
+        const float jitter_y = (halton(sample_idx, 3u) - 0.5f) * 2.0f / static_cast<float>(output_target.height);
+        jittered_proj[2][0] += jitter_x;
+        jittered_proj[2][1] += jitter_y;
+    }
+    auto mutable_resolved = std::const_pointer_cast<ResolvedScene>(resolved);
+    mutable_resolved->unjittered_view_proj = unjittered_vp;
+    mutable_resolved->jittered_view_proj   = jittered_proj * data.camera_.view_;
+    mutable_resolved->prev_view_proj       = has_prev_view_proj_ ? prev_view_proj_ : unjittered_vp;
+    mutable_resolved->has_prev_view_proj   = has_prev_view_proj_;
+    for (auto& m : mutable_resolved->meshes) {
+        if (m.entity_id != 0u) {
+            if (const auto it = prev_entity_transforms_.find(m.entity_id); it != prev_entity_transforms_.end()) {
+                m.prev_world_transform = it->second;
+            } else {
+                m.prev_world_transform = m.world_transform;
+            }
+        } else {
+            m.prev_world_transform = m.world_transform;
+        }
+    }
     fg::ImageHandle hdr_color{};
     fg::ImageHandle ldr_color{};
     fg::ImageHandle scene_depth = output_target.depth;
@@ -237,6 +288,26 @@ void Renderer::add_scene_passes(fg::FrameGraph& graph, fg::Blackboard& blackboar
     transparent_pass_.add_to_graph(graph, blackboard, resolved);
     sprite_pass_.add_to_graph(graph, blackboard, resolved);
     blackboard.set<MainTargetData>(output_target);
+
+    if (use_taa) {
+        const auto& gbuffer = blackboard.get<GBufferData>();
+        hdr_color = taa_pass_.add_to_graph(graph, hdr_color, gbuffer.velocity, gbuffer.depth,
+                                           output_target.width, output_target.height,
+                                           resolved->unjittered_view_proj, resolved->prev_view_proj,
+                                           resolved->has_prev_view_proj);
+    }
+
+    if (use_taa) {
+        prev_view_proj_     = unjittered_vp;
+        has_prev_view_proj_ = true;
+        prev_entity_transforms_.clear();
+        for (const auto& m : resolved->meshes) {
+            if (m.entity_id != 0u) {
+                prev_entity_transforms_[m.entity_id] = m.world_transform;
+            }
+        }
+        ++taa_frame_index_;
+    }
 
     fg::ImageHandle bloom_chain{};
     const bool use_bloom = data.environment_.hdr_enabled_ && data.environment_.bloom_enabled_;

@@ -14,6 +14,7 @@
 #include "render/passes/shadow_pass.h"
 #include "render/passes/skybox_pass.h"
 #include "render/passes/sprite_pass.h"
+#include "render/passes/taa_pass.h"
 #include "render/passes/tone_mapping_pass.h"
 #include "render/passes/transparent_pass.h"
 #include "render/render_blackboard.h"
@@ -27,6 +28,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <unordered_map>
 
 namespace vulchovy::rhi {
 class Device;
@@ -88,6 +90,9 @@ public:
     void add_grid_pass(fg::FrameGraph& graph, fg::Blackboard& blackboard,
                        const CameraData& camera, const EditorGridSettings& settings = {});
 
+    // Invalidates cross-frame temporal history (e.g. TAA) on scene change, camera cut, or play-mode switch.
+    void reset_temporal_history();
+
     // Returns draw & culling statistics from the most recent add_scene_passes() / render() call.
     [[nodiscard]] RenderStats last_stats() const noexcept {
         return last_stats_ ? *last_stats_ : RenderStats{};
@@ -106,6 +111,7 @@ private:
     SkyboxPass           skybox_pass_;
     TransparentPass      transparent_pass_;
     SpritePass           sprite_pass_;
+    TAAPass              taa_pass_;
     BloomPass            bloom_pass_;
     ToneMappingPass      tone_mapping_pass_;
     FXAAPass             fxaa_pass_;
@@ -118,6 +124,11 @@ private:
     std::shared_ptr<RenderStats> last_stats_;
     // 声明在最后，因此最先析构：先等待 in-flight 帧完成，再释放 FrameGraph、TransientPool、各 Pass 和资源。
     FrameManager      frames_;
+    std::uint64_t                               taa_frame_index_    = 0;
+    glm::mat4                                   prev_view_proj_{ 1.0f };
+    bool                                        has_prev_view_proj_ = false;
+    AntiAliasingMode                            last_aa_mode_       = AntiAliasingMode::None;
+    std::unordered_map<std::uint32_t, glm::mat4> prev_entity_transforms_;
     bool              frame_failed_ = false;
 };
 

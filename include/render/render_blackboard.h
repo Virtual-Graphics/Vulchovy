@@ -35,6 +35,7 @@ struct GBufferData {
     fg::ImageHandle albedo;   // RGBA8UNorm:  rgb = sRGB albedo, a = ao
     fg::ImageHandle material; // RGBA8UNorm:  r = metallic, g = roughness
     fg::ImageHandle emissive; // RGBA16Float: rgb = linear HDR emissive
+    fg::ImageHandle velocity; // RG16Float:   xy = UV-space motion vector (curr - prev)
     fg::ImageHandle depth;    // Scene depth buffer
 };
 

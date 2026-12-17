@@ -36,18 +36,24 @@ struct PointLight {
     float     range_     = 10.0f;
 };
 
+enum class AntiAliasingMode : std::uint8_t {
+    None = 0,
+    FXAA = 1,
+    TAA  = 2,
+};
+
 struct Environment {
-    glm::vec3     ambient_color_{ 0.1f };
-    glm::vec4     clear_color_{ 0.1f, 0.1f, 0.1f, 1.0f };
-    TextureHandle skybox_;
-    bool          skybox_enabled_  = false;
-    bool          hdr_enabled_     = false;
-    bool          bloom_enabled_   = false;
-    float         bloom_threshold_ = 1.0f;
-    float         bloom_intensity_ = 0.35f;
-    float         exposure_        = 1.0f;
-    float         ibl_intensity_   = 1.0f;
-    bool          fxaa_enabled_    = true;
+    glm::vec3          ambient_color_{ 0.1f };
+    glm::vec4          clear_color_{ 0.1f, 0.1f, 0.1f, 1.0f };
+    TextureHandle      skybox_;
+    bool               skybox_enabled_  = false;
+    bool               hdr_enabled_     = false;
+    bool               bloom_enabled_   = false;
+    float              bloom_threshold_ = 1.0f;
+    float              bloom_intensity_ = 0.35f;
+    float              exposure_        = 1.0f;
+    float              ibl_intensity_   = 1.0f;
+    AntiAliasingMode   anti_aliasing_   = AntiAliasingMode::FXAA;
 };
 
 // A single mesh draw: transform + GPU resource handles.

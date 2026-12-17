@@ -168,7 +168,7 @@ void TransparentPass::add_to_graph(fg::FrameGraph& graph, fg::Blackboard& blackb
 
             const auto& view = render_data.camera_.view_;
             ForwardSceneUBO scene_ubo{};
-            scene_ubo.view_proj           = render_data.camera_.projection_ * view;
+            scene_ubo.view_proj           = scene->jittered_view_proj;
             scene_ubo.view_pos            = glm::vec4(cam_pos, 1.0f);
             scene_ubo.view_row2           = glm::vec4(view[0][2], view[1][2], view[2][2], view[3][2]);
             scene_ubo.ambient_color       = glm::vec4(srgb_to_linear(render_data.environment_.ambient_color_), 0.0f);
