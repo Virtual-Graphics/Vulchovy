@@ -39,7 +39,11 @@ Frame& FrameManager::begin_frame() {
     device_.wait(*frame.fence_);
     frame.releases_.clear();
     frame.uniforms_.reset();
-    frame.commands_ = device_.create_command_buffer();
+    if (!frame.commands_) {
+        frame.commands_ = device_.create_command_buffer();
+    } else {
+        frame.commands_->reset();
+    }
     frame.commands_->begin();
     frame.index_ = frame_index_;
     in_frame_    = true;
@@ -56,7 +60,6 @@ void FrameManager::end_frame() {
         retire_unsubmitted(frame);
         throw;
     }
-    frame.commands_.reset();
     ++frame_index_;
 }
 
@@ -79,11 +82,14 @@ Frame& FrameManager::current_frame() {
 }
 
 void FrameManager::retire_unsubmitted(Frame& frame) {
-    frame.commands_ = device_.create_command_buffer();
+    if (!frame.commands_) {
+        frame.commands_ = device_.create_command_buffer();
+    } else {
+        frame.commands_->reset();
+    }
     frame.commands_->begin();
     frame.commands_->end();
     device_.submit(*frame.commands_, frame.fence_.get());
-    frame.commands_.reset();
     ++frame_index_;
 }
 

@@ -1,25 +1,21 @@
 #version 460 core
 
-layout (location = 0) in vec2 a_position;
-layout (location = 1) in vec2 a_uv;
+layout (location = 0) in vec3 a_position;
+layout (location = 1) in vec4 a_color;
+layout (location = 2) in vec3 a_uv_tex;
 
 layout (std140, binding = 0) uniform CameraBlock {
     mat4 u_view_proj;
     vec4 u_view_pos;
 };
 
-// Per-draw data shared with the fragment stage.  Bound once per draw call.
-layout (std140, binding = 1) uniform PerDrawBlock {
-    mat4 u_model;
-    vec4 u_color;
-    vec4 u_uv_rect;
-    vec2 u_flip;
-    vec2 _pad;
-};
-
-out vec2 v_uv;
+layout (location = 0) out vec4 v_color;
+layout (location = 1) out vec2 v_uv;
+layout (location = 2) flat out float v_tex_index;
 
 void main() {
-    v_uv = a_uv;
-    gl_Position = u_view_proj * u_model * vec4(a_position, 0.0, 1.0);
+    v_color     = a_color;
+    v_uv        = a_uv_tex.xy;
+    v_tex_index = a_uv_tex.z;
+    gl_Position = u_view_proj * vec4(a_position, 1.0);
 }

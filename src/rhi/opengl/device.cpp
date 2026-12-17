@@ -102,7 +102,10 @@ void Device::submit(rhi::CommandBuffer& commands, rhi::Fence* signal) {
     if (!framebuffer_) {
         framebuffer_ = std::make_unique<FrameBuffer>();
     }
-    native.replay(*framebuffer_);
+    if (!vertex_array_cache_) {
+        vertex_array_cache_ = std::make_unique<VertexArrayCache>();
+    }
+    native.replay(*framebuffer_, *vertex_array_cache_);
     if (fence) fence->signal();
 }
 

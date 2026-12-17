@@ -8,6 +8,7 @@
 namespace vulchovy::rhi::gl {
 
 class FrameBuffer;
+struct VertexArrayCache;
 
 using ProcAddress = void (*)();
 using ProcLoader = ProcAddress (*)(const char*);
@@ -48,6 +49,7 @@ public:
 private:
     DeviceLimits limits_;
     std::unique_ptr<FrameBuffer> framebuffer_;
+    std::unique_ptr<VertexArrayCache> vertex_array_cache_;
 };
 
 std::unique_ptr<Device> create_device(ProcLoader load_proc);

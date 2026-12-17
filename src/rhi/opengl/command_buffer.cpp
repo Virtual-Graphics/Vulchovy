@@ -7,25 +7,32 @@
 #include "rhi/opengl/image.h"
 #include "rhi/opengl/image_view.h"
 #include "rhi/opengl/pipeline.h"
+#include "rhi/opengl/pipeline_state.h"
 #include "rhi/opengl/sampler.h"
 #include "rhi/opengl/vertex_array.h"
 
 #include <algorithm>
 #include <array>
+#include <cstring>
 #include <limits>
 #include <stdexcept>
-#include <variant>
+#include <utility>
 
 namespace vulchovy::rhi::gl {
 
-struct CommandBuffer::ReplayState {
-    FrameBuffer& framebuffer;
-    std::optional<DebugScope> debug_scope;
-    std::optional<VertexArray> vertex_array;
-    std::vector<std::uint32_t> enabled_attributes;
-};
+VertexArrayCache::VertexArrayCache() : vao(std::make_unique<VertexArray>()) {
+    if (!vao->valid()) {
+        throw std::runtime_error("Could not create OpenGL vertex array");
+    }
+}
+
+VertexArrayCache::~VertexArrayCache() = default;
 
 namespace {
+
+constexpr std::size_t kCachedVertexSlots  = 16;
+constexpr std::size_t kCachedUniformSlots = 16;
+constexpr std::size_t kCachedTextureSlots = 32;
 
 struct VertexAttributeFormat {
     GLint     components;
@@ -62,30 +69,63 @@ std::size_t index_element_size(IndexType type) {
     throw std::invalid_argument("Unsupported index type");
 }
 
+// Zero-allocation vertex layout validation for standard GPU limits (<= 64 slots/locations).
 void validate_vertex_layout(const rhi::VertexLayout& layout, const DeviceLimits& limits) {
-    std::vector<std::uint32_t> strides(limits.max_vertex_bindings);
+    std::array<std::uint32_t, 64> strides_stack{};
+    std::vector<std::uint32_t>    strides_heap;
+    std::uint32_t* strides = strides_stack.data();
+    const std::size_t max_bindings = limits.max_vertex_bindings;
+    if (max_bindings > strides_stack.size()) {
+        strides_heap.assign(max_bindings, 0u);
+        strides = strides_heap.data();
+    }
+
     for (const auto& binding : layout.bindings) {
-        if (binding.slot >= strides.size() || binding.stride_bytes == 0 ||
+        if (binding.slot >= max_bindings || binding.stride_bytes == 0 ||
             binding.stride_bytes > limits.max_vertex_stride || strides[binding.slot] != 0) {
             throw std::invalid_argument("Invalid or duplicate vertex binding");
         }
         strides[binding.slot] = binding.stride_bytes;
     }
 
-    std::vector<bool> locations(limits.max_vertex_attributes);
+    std::uint64_t locations_mask = 0;
+    std::vector<bool> locations_heap;
+    const std::size_t max_attribs = limits.max_vertex_attributes;
+    if (max_attribs > 64) {
+        locations_heap.assign(max_attribs, false);
+    }
+
     for (const auto& attribute : layout.attributes) {
         const auto size_bytes = vertex_attribute_format(attribute.format).size_bytes;
-        if (attribute.location >= locations.size() || locations[attribute.location] ||
-            attribute.slot >= strides.size() || attribute.offset_bytes > limits.max_vertex_attribute_offset ||
+        const bool duplicate = attribute.location < max_attribs &&
+            (max_attribs <= 64 ? ((locations_mask & (1ull << attribute.location)) != 0) : locations_heap[attribute.location]);
+        if (attribute.location >= max_attribs || duplicate ||
+            attribute.slot >= max_bindings || attribute.offset_bytes > limits.max_vertex_attribute_offset ||
             attribute.offset_bytes > strides[attribute.slot] || size_bytes > strides[attribute.slot] - attribute.offset_bytes) {
             throw std::invalid_argument("Vertex attribute has an invalid location, binding, or range");
         }
-        locations[attribute.location] = true;
+        if (max_attribs <= 64) {
+            locations_mask |= (1ull << attribute.location);
+        } else {
+            locations_heap[attribute.location] = true;
+        }
     }
 }
 
+bool attributes_equal(const std::vector<rhi::VertexAttribute>& a,
+                      const std::vector<rhi::VertexAttribute>& b) noexcept {
+    if (a.size() != b.size()) return false;
+    for (std::size_t i = 0; i < a.size(); ++i) {
+        if (a[i].location != b[i].location || a[i].slot != b[i].slot ||
+            a[i].format != b[i].format || a[i].offset_bytes != b[i].offset_bytes) {
+            return false;
+        }
+    }
+    return true;
+}
+
 std::shared_ptr<DeviceBuffer> require_geometry_buffer(const rhi::Device& device, const std::shared_ptr<rhi::Buffer>& buffer,
-                                                       BufferUsage usage, std::size_t offset_bytes) {
+                                                      BufferUsage usage, std::size_t offset_bytes) {
     auto native = std::dynamic_pointer_cast<DeviceBuffer>(buffer);
     if (!native || &native->device() != &device || !has_usage(native->desc().usage, usage)) {
         throw std::invalid_argument("Buffer has incompatible usage, backend, or device");
@@ -197,11 +237,98 @@ bool needs_gl_memory_barrier(ResourceUsage before, ResourceUsage after) noexcept
     return from_compute_write || to_compute_access;
 }
 
+template <class... Ts>
+struct Overloaded : Ts... { using Ts::operator()...; };
+
 } // namespace
+
+struct CommandBuffer::ReplayState {
+    FrameBuffer& framebuffer;
+    VertexArrayCache& vao_cache;
+    std::optional<DebugScope> debug_scope;
+
+    bool vao_bound = false;
+    GLuint bound_program = 0;
+    const GraphicsPipeline* bound_pipeline = nullptr;
+    GLuint applied_ibo = 0;
+    GLuint pending_ibo = 0;
+
+    struct PendingVB { GLuint buffer = 0; std::size_t offset = 0; };
+    struct AppliedVB { GLuint buffer = 0; std::size_t offset = 0; std::uint32_t stride = 0; };
+    struct BoundUBO  { GLuint buffer = 0; std::size_t offset = 0; std::size_t range = 0; };
+    struct BoundTex  { GLuint texture = 0; GLuint sampler = 0; };
+
+    std::array<PendingVB, kCachedVertexSlots> pending_vbs{};
+    std::array<AppliedVB, kCachedVertexSlots> applied_vbs{};
+    std::vector<PendingVB> extra_pending_vbs;
+    std::array<BoundUBO, kCachedUniformSlots> bound_ubos{};
+    std::array<BoundTex, kCachedTextureSlots> bound_textures{};
+
+    void ensure_vao_and_vertex_buffers() {
+        const GLuint vao = vao_cache.vao->id();
+        if (bound_pipeline) {
+            for (const auto& binding : bound_pipeline->desc().vertex_layout.bindings) {
+                if (binding.slot < kCachedVertexSlots) {
+                    const auto& p = pending_vbs[binding.slot];
+                    auto& a = applied_vbs[binding.slot];
+                    if (a.buffer != p.buffer || a.offset != p.offset || a.stride != binding.stride_bytes) {
+                        glVertexArrayVertexBuffer(vao, binding.slot, p.buffer,
+                                                  static_cast<GLintptr>(p.offset),
+                                                  static_cast<GLsizei>(binding.stride_bytes));
+                        a = { p.buffer, p.offset, binding.stride_bytes };
+                    }
+                } else {
+                    const std::size_t extra_idx = binding.slot - kCachedVertexSlots;
+                    const auto& p = extra_pending_vbs[extra_idx];
+                    glVertexArrayVertexBuffer(vao, binding.slot, p.buffer,
+                                              static_cast<GLintptr>(p.offset),
+                                              static_cast<GLsizei>(binding.stride_bytes));
+                }
+            }
+        }
+        if (!vao_bound) {
+            vao_cache.vao->bind();
+            vao_bound = true;
+        }
+    }
+
+    void ensure_index_buffer() {
+        if (applied_ibo != pending_ibo) {
+            glVertexArrayElementBuffer(vao_cache.vao->id(), pending_ibo);
+            applied_ibo = pending_ibo;
+        }
+    }
+};
+
+void CommandBuffer::clear_recorded_data() noexcept {
+    commands_.clear();
+    renderings_.clear();
+    update_bytes_.clear();
+    retained_buffers_.clear();
+    last_retained_buffer_ = nullptr;
+}
+
+void CommandBuffer::retain_buffer(const std::shared_ptr<DeviceBuffer>& buffer) {
+    if (buffer.get() != last_retained_buffer_) {
+        retained_buffers_.push_back(buffer);
+        last_retained_buffer_ = buffer.get();
+    }
+}
 
 void CommandBuffer::begin() {
     if (state_ != State::Initial) throw std::logic_error("Command buffer has already begun");
     state_ = State::Recording;
+}
+
+void CommandBuffer::reset() {
+    clear_recorded_data();
+    state_ = State::Initial;
+    rendering_.reset();
+    current_pipeline_ = nullptr;
+    topology_ = PrimitiveTopology::Triangles;
+    vertex_buffers_.clear();
+    index_buffer_ = {};
+    index_type_ = IndexType::Uint32;
 }
 
 void CommandBuffer::pipeline_barrier(const BarrierBatch& barriers) {
@@ -222,7 +349,7 @@ void CommandBuffer::pipeline_barrier(const BarrierBatch& barriers) {
         }
     }
     if (gl_bits != 0) {
-        commands_.emplace_back([gl_bits](ReplayState&) { glMemoryBarrier(gl_bits); });
+        commands_.emplace_back(CmdMemoryBarrier{ gl_bits });
     }
 }
 
@@ -259,24 +386,19 @@ void CommandBuffer::copy_image_to_buffer(const rhi::Image& src, rhi::Buffer& dst
         throw std::invalid_argument("Image copy exceeds destination buffer size");
     }
 
-    commands_.emplace_back([&src_img, &dst_buf, region, fmt](ReplayState&) {
-        GLint prev_pack_alignment = 4;
-        GLint prev_pack_row_length = 0;
-        glGetIntegerv(GL_PACK_ALIGNMENT, &prev_pack_alignment);
-        glGetIntegerv(GL_PACK_ROW_LENGTH, &prev_pack_row_length);
-        glPixelStorei(GL_PACK_ALIGNMENT, 1);
-        glPixelStorei(GL_PACK_ROW_LENGTH, 0);
-        glBindBuffer(GL_PIXEL_PACK_BUFFER, dst_buf.native_buffer());
-        glGetTextureSubImage(src_img.native_texture(),
-                             static_cast<GLint>(region.mip_level),
-                             region.x, region.y, static_cast<GLint>(region.array_layer),
-                             static_cast<GLsizei>(region.width), static_cast<GLsizei>(region.height), 1,
-                             fmt.pixel_format, fmt.pixel_type,
-                             static_cast<GLsizei>(dst_buf.desc().size_bytes - region.buffer_offset_bytes),
-                             reinterpret_cast<void*>(region.buffer_offset_bytes));
-        glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
-        glPixelStorei(GL_PACK_ALIGNMENT, prev_pack_alignment);
-        glPixelStorei(GL_PACK_ROW_LENGTH, prev_pack_row_length);
+    commands_.emplace_back(CmdCopyImageToBuffer{
+        .src_texture  = src_img.native_texture(),
+        .dst_buffer   = dst_buf.native_buffer(),
+        .mip_level    = static_cast<std::int32_t>(region.mip_level),
+        .x            = region.x,
+        .y            = region.y,
+        .array_layer  = static_cast<std::int32_t>(region.array_layer),
+        .width        = static_cast<std::int32_t>(region.width),
+        .height       = static_cast<std::int32_t>(region.height),
+        .pixel_format = fmt.pixel_format,
+        .pixel_type   = fmt.pixel_type,
+        .dst_size     = dst_buf.desc().size_bytes,
+        .dst_offset   = region.buffer_offset_bytes,
     });
 }
 
@@ -293,9 +415,7 @@ void CommandBuffer::generate_mipmaps(rhi::Image& image) {
         throw std::invalid_argument("Mipmap generation requires an uncompressed sampled color transfer-destination image");
     }
     if (desc.mip_levels > 1) {
-        commands_.emplace_back([&native_image](ReplayState&) {
-            glGenerateTextureMipmap(native_image.native_texture());
-        });
+        commands_.emplace_back(CmdGenerateMipmaps{ native_image.native_texture() });
     }
 }
 
@@ -345,40 +465,17 @@ void CommandBuffer::record_rendering(RenderingInfo info, bool default_framebuffe
         .color_count         = static_cast<std::uint8_t>(info.colors.size()),
         .discard_depth       = info.depth && info.depth->ops.store == StoreOp::DontCare,
     };
-    commands_.emplace_back([info = std::move(info), default_framebuffer](ReplayState& state) {
-        if (!info.debug_name.empty()) state.debug_scope.emplace(info.debug_name.c_str());
-        if (default_framebuffer) {
-            FrameBuffer::unbind();
-        } else {
-            std::array<const rhi::ImageView*, kMaxColorAttachments> color_views{};
-            for (std::size_t i = 0; i < info.colors.size(); ++i) {
-                color_views[i] = info.colors[i].view.get();
-            }
-            state.framebuffer.set_rendering_attachments(
-                std::span<const rhi::ImageView* const>{ color_views.data(), info.colors.size() },
-                info.depth ? info.depth->view.get() : nullptr);
-            if (!state.framebuffer.complete()) throw std::runtime_error("Rendering framebuffer is incomplete");
-            state.framebuffer.bind();
-        }
-        glViewport(0, 0, static_cast<GLsizei>(info.width), static_cast<GLsizei>(info.height));
-        load_attachments(info, default_framebuffer);
-    });
+    const auto info_index = static_cast<std::uint32_t>(renderings_.size());
+    renderings_.push_back(std::move(info));
+    commands_.emplace_back(CmdBeginRendering{ info_index, default_framebuffer });
     rendering_ = end;
 }
 
 void CommandBuffer::end_rendering() {
     require_rendering();
-    commands_.emplace_back([end = *rendering_](ReplayState& state) {
-        discard_attachments(end.default_framebuffer, end.discard_color_mask, end.color_count, end.discard_depth);
-        if (!end.default_framebuffer) {
-            FrameBuffer::unbind();
-            state.framebuffer.set_rendering_attachments({}, nullptr);
-        }
-        glDisable(GL_SCISSOR_TEST);
-        state.debug_scope.reset();
-    });
+    commands_.emplace_back(CmdEndRendering{ *rendering_ });
     rendering_.reset();
-    vertex_layout_bindings_.reset();
+    current_pipeline_ = nullptr;
     topology_ = PrimitiveTopology::Triangles;
     vertex_buffers_.clear();
     index_buffer_ = {};
@@ -397,27 +494,8 @@ void CommandBuffer::bind_pipeline(rhi::GraphicsPipeline& pipeline) {
     require_rendering();
     auto& native = require_opengl_graphics_pipeline(pipeline);
     validate_vertex_layout(native.desc().vertex_layout, device_.limits());
-    auto bindings = native.desc().vertex_layout.bindings;
-    commands_.emplace_back([&native, attributes = native.desc().vertex_layout.attributes](ReplayState& state) {
-        if (!state.vertex_array) {
-            state.vertex_array.emplace();
-            if (!state.vertex_array->valid()) throw std::runtime_error("Could not create OpenGL vertex array");
-        }
-        const auto vao = state.vertex_array->id();
-        for (const auto location : state.enabled_attributes) glDisableVertexArrayAttrib(vao, location);
-        state.enabled_attributes.clear();
-        for (const auto& attribute : attributes) {
-            const auto fmt = vertex_attribute_format(attribute.format);
-            glVertexArrayAttribFormat(vao, attribute.location, fmt.components, fmt.type,
-                                      fmt.normalized, attribute.offset_bytes);
-            glVertexArrayAttribBinding(vao, attribute.location, attribute.slot);
-            glEnableVertexArrayAttrib(vao, attribute.location);
-            state.enabled_attributes.push_back(attribute.location);
-        }
-        native.state().apply();
-        native.program().use();
-    });
-    vertex_layout_bindings_ = std::move(bindings);
+    commands_.emplace_back(CmdBindGraphicsPipeline{ &native });
+    current_pipeline_ = &native;
     topology_ = native.desc().topology;
 }
 
@@ -425,21 +503,16 @@ void CommandBuffer::bind_compute_pipeline(rhi::ComputePipeline& pipeline) {
     if (state_ != State::Recording) throw std::logic_error("Cannot bind compute pipeline outside command recording");
     if (rendering_) throw std::logic_error("Cannot bind compute pipeline inside begin_rendering()/end_rendering()");
     auto& native = require_opengl_compute_pipeline(pipeline);
-    commands_.emplace_back([&native](ReplayState&) {
-        native.program().use();
-    });
+    commands_.emplace_back(CmdBindComputePipeline{ &native });
 }
 
 void CommandBuffer::set_scissor(std::int32_t x, std::int32_t y, std::uint32_t width, std::uint32_t height) {
     require_rendering();
-    commands_.emplace_back([x, y, width, height](ReplayState&) {
-        glEnable(GL_SCISSOR_TEST);
-        glScissor(x, y, static_cast<GLsizei>(width), static_cast<GLsizei>(height));
-    });
+    commands_.emplace_back(CmdSetScissor{ x, y, width, height });
 }
 
 void CommandBuffer::bind_uniform_buffer(std::uint32_t binding, rhi::Buffer& buffer,
-                                         std::size_t offset_bytes, std::size_t size_bytes) {
+                                        std::size_t offset_bytes, std::size_t size_bytes) {
     if (state_ != State::Recording) throw std::logic_error("Cannot bind uniform buffer outside command recording");
     auto& native = require_device_buffer(device_, buffer, BufferUsage::Uniform);
     const auto total = native.desc().size_bytes;
@@ -451,10 +524,7 @@ void CommandBuffer::bind_uniform_buffer(std::uint32_t binding, rhi::Buffer& buff
     if (range == 0 || offset_bytes + range > total) {
         throw std::invalid_argument("Uniform buffer range exceeds the allocation");
     }
-    commands_.emplace_back([&native, binding, offset_bytes, range](ReplayState&) {
-        glBindBufferRange(GL_UNIFORM_BUFFER, static_cast<GLuint>(binding), native.native_buffer(),
-                           static_cast<GLintptr>(offset_bytes), static_cast<GLsizeiptr>(range));
-    });
+    commands_.emplace_back(CmdBindUniformBuffer{ binding, native.native_buffer(), offset_bytes, range });
 }
 
 void CommandBuffer::update_buffer(rhi::Buffer& buffer, std::span<const std::byte> bytes,
@@ -466,9 +536,10 @@ void CommandBuffer::update_buffer(rhi::Buffer& buffer, std::span<const std::byte
         throw std::invalid_argument("Buffer update exceeds the allocation");
     }
     if (bytes.empty()) return;
-    commands_.emplace_back([&native, data = std::vector<std::byte>(bytes.begin(), bytes.end()),
-                            offset_bytes](ReplayState&) {
-        native.upload(data, offset_bytes);
+    const auto src_offset = static_cast<std::uint32_t>(update_bytes_.size());
+    update_bytes_.insert(update_bytes_.end(), bytes.begin(), bytes.end());
+    commands_.emplace_back(CmdUpdateBuffer{
+        &native, src_offset, static_cast<std::uint32_t>(bytes.size()), offset_bytes
     });
 }
 
@@ -480,10 +551,7 @@ void CommandBuffer::bind_sampled_image(std::uint32_t slot, const rhi::ImageView&
     }
     const auto& image_view = require_opengl_image_view(view);
     const auto& native_sampler = require_opengl_sampler(sampler);
-    commands_.emplace_back([slot, &image_view, &native_sampler](ReplayState&) {
-        glBindTextureUnit(slot, image_view.native_texture());
-        glBindSampler(slot, native_sampler.native_sampler());
-    });
+    commands_.emplace_back(CmdBindSampledImage{ slot, image_view.native_texture(), native_sampler.native_sampler() });
 }
 
 void CommandBuffer::bind_storage_image(std::uint32_t slot, const rhi::ImageView& view) {
@@ -496,9 +564,7 @@ void CommandBuffer::bind_storage_image(std::uint32_t slot, const rhi::ImageView&
     const auto info = image_format_info(image_view.desc().format);
     const GLboolean layered = (image_view.desc().type == ImageViewType::Cube ||
                                image_view.desc().range.array_layer_count > 1) ? GL_TRUE : GL_FALSE;
-    commands_.emplace_back([slot, &image_view, layered, internal_format = info.internal_format](ReplayState&) {
-        glBindImageTexture(slot, image_view.native_texture(), 0, layered, 0, GL_READ_WRITE, internal_format);
-    });
+    commands_.emplace_back(CmdBindStorageImage{ slot, image_view.native_texture(), layered, info.internal_format });
 }
 
 void CommandBuffer::bind_vertex_buffer(std::uint32_t slot, std::shared_ptr<rhi::Buffer> buffer, std::size_t offset_bytes) {
@@ -506,21 +572,27 @@ void CommandBuffer::bind_vertex_buffer(std::uint32_t slot, std::shared_ptr<rhi::
     if (slot >= device_.limits().max_vertex_bindings) throw std::invalid_argument("Invalid vertex buffer slot");
     auto native = require_geometry_buffer(device_, buffer, BufferUsage::Vertex, offset_bytes);
     if (slot >= vertex_buffers_.size()) vertex_buffers_.resize(static_cast<std::size_t>(slot) + 1);
-    vertex_buffers_[slot] = { std::move(native), offset_bytes };
+    const DeviceBuffer* raw = native.get();
+    vertex_buffers_[slot] = { raw, offset_bytes };
+    retain_buffer(native);
+    commands_.emplace_back(CmdBindVertexBuffer{ slot, raw->native_buffer(), offset_bytes });
 }
 
 void CommandBuffer::bind_index_buffer(std::shared_ptr<rhi::Buffer> buffer, IndexType type, std::size_t offset_bytes) {
     require_rendering();
     auto native = require_geometry_buffer(device_, buffer, BufferUsage::Index, offset_bytes);
     if (offset_bytes % index_element_size(type) != 0) throw std::invalid_argument("Index buffer offset is misaligned");
-    index_buffer_ = { std::move(native), offset_bytes };
+    const DeviceBuffer* raw = native.get();
+    index_buffer_ = { raw, offset_bytes };
     index_type_ = type;
+    retain_buffer(native);
+    commands_.emplace_back(CmdBindIndexBuffer{ raw->native_buffer() });
 }
 
 void CommandBuffer::draw(std::uint32_t vertex_count, std::uint32_t first_vertex) {
     require_rendering();
     if (vertex_count == 0) return;
-    if (!vertex_layout_bindings_) {
+    if (!current_pipeline_) {
         throw std::logic_error("Draw requires a bound pipeline");
     }
     if (vertex_count > static_cast<std::uint32_t>(std::numeric_limits<GLsizei>::max()) ||
@@ -528,13 +600,7 @@ void CommandBuffer::draw(std::uint32_t vertex_count, std::uint32_t first_vertex)
         throw std::invalid_argument("Draw vertex range exceeds GL limits");
     }
 
-    struct DrawVertexBinding {
-        VertexBinding layout;
-        BufferBinding buffer;
-    };
-    std::vector<DrawVertexBinding> vertices;
-    vertices.reserve(vertex_layout_bindings_->size());
-    for (const auto& binding : *vertex_layout_bindings_) {
+    for (const auto& binding : current_pipeline_->desc().vertex_layout.bindings) {
         if (binding.slot >= vertex_buffers_.size() || !vertex_buffers_[binding.slot].buffer) {
             throw std::logic_error("Draw is missing a vertex buffer required by the pipeline");
         }
@@ -545,25 +611,14 @@ void CommandBuffer::draw(std::uint32_t vertex_count, std::uint32_t first_vertex)
                 throw std::invalid_argument("Draw exceeds vertex buffer range");
             }
         }
-        vertices.push_back({ binding, buf });
     }
-    const GLenum primitive = gl_topology(topology_);
-    commands_.emplace_back([vertices = std::move(vertices), primitive, first_vertex, vertex_count](ReplayState& state) {
-        const auto& vao = *state.vertex_array;
-        for (const auto& binding : vertices) {
-            glVertexArrayVertexBuffer(vao.id(), binding.layout.slot, binding.buffer.buffer->native_buffer(),
-                                      static_cast<GLintptr>(binding.buffer.offset_bytes),
-                                      static_cast<GLsizei>(binding.layout.stride_bytes));
-        }
-        vao.bind();
-        glDrawArrays(primitive, static_cast<GLint>(first_vertex), static_cast<GLsizei>(vertex_count));
-    });
+    commands_.emplace_back(CmdDraw{ gl_topology(topology_), first_vertex, vertex_count });
 }
 
 void CommandBuffer::draw_indexed(std::uint32_t index_count, std::uint32_t first_index, std::int32_t base_vertex) {
     require_rendering();
     if (index_count == 0) return;
-    if (!vertex_layout_bindings_ || !index_buffer_.buffer) {
+    if (!current_pipeline_ || !index_buffer_.buffer) {
         throw std::logic_error("Indexed draws require a pipeline and an index buffer");
     }
     const auto element_size = index_element_size(index_type_);
@@ -573,33 +628,15 @@ void CommandBuffer::draw_indexed(std::uint32_t index_count, std::uint32_t first_
         throw std::invalid_argument("Indexed draw exceeds the index range");
     }
 
-    struct DrawVertexBinding {
-        VertexBinding layout;
-        BufferBinding buffer;
-    };
-    std::vector<DrawVertexBinding> vertices;
-    vertices.reserve(vertex_layout_bindings_->size());
-    for (const auto& binding : *vertex_layout_bindings_) {
+    for (const auto& binding : current_pipeline_->desc().vertex_layout.bindings) {
         if (binding.slot >= vertex_buffers_.size() || !vertex_buffers_[binding.slot].buffer) {
             throw std::logic_error("Indexed draw is missing a vertex buffer required by the pipeline");
         }
-        vertices.push_back({ binding, vertex_buffers_[binding.slot] });
     }
     const GLenum native_type = index_type_ == IndexType::Uint16 ? GL_UNSIGNED_SHORT : GL_UNSIGNED_INT;
-    const GLenum primitive   = gl_topology(topology_);
     const auto index_offset  = index_buffer_.offset_bytes + first_index * element_size;
-    commands_.emplace_back([vertices = std::move(vertices), index = index_buffer_.buffer,
-                            primitive, native_type, index_offset, index_count, base_vertex](ReplayState& state) {
-        const auto& vao = *state.vertex_array;
-        for (const auto& binding : vertices) {
-            glVertexArrayVertexBuffer(vao.id(), binding.layout.slot, binding.buffer.buffer->native_buffer(),
-                                      static_cast<GLintptr>(binding.buffer.offset_bytes),
-                                      static_cast<GLsizei>(binding.layout.stride_bytes));
-        }
-        glVertexArrayElementBuffer(vao.id(), index->native_buffer());
-        vao.bind();
-        glDrawElementsBaseVertex(primitive, static_cast<GLsizei>(index_count), native_type,
-                                 reinterpret_cast<const void*>(index_offset), base_vertex);
+    commands_.emplace_back(CmdDrawIndexed{
+        gl_topology(topology_), native_type, index_count, base_vertex, index_offset
     });
 }
 
@@ -607,29 +644,185 @@ void CommandBuffer::dispatch(std::uint32_t groups_x, std::uint32_t groups_y, std
     if (state_ != State::Recording) throw std::logic_error("Cannot dispatch outside command recording");
     if (rendering_) throw std::logic_error("Cannot dispatch inside begin_rendering()/end_rendering()");
     if (groups_x == 0 || groups_y == 0 || groups_z == 0) return;
-    commands_.emplace_back([groups_x, groups_y, groups_z](ReplayState&) {
-        glDispatchCompute(groups_x, groups_y, groups_z);
-    });
+    commands_.emplace_back(CmdDispatch{ groups_x, groups_y, groups_z });
 }
 
-void CommandBuffer::replay(FrameBuffer& framebuffer) {
+void CommandBuffer::replay(FrameBuffer& framebuffer, VertexArrayCache& vao_cache) {
     if (state_ != State::Executable) throw std::logic_error("Only a finished command buffer may be submitted once");
     state_ = State::Submitted;
-    ReplayState state{ framebuffer };
+    ReplayState state{ framebuffer, vao_cache };
     PipelineState::reset_cache();
     try {
-        for (const auto& command : commands_) command(state);
+        for (const auto& command : commands_) {
+            std::visit(Overloaded{
+                [&](const CmdMemoryBarrier& c) {
+                    glMemoryBarrier(c.bits);
+                },
+                [&](const CmdCopyImageToBuffer& c) {
+                    GLint prev_pack_alignment = 4;
+                    GLint prev_pack_row_length = 0;
+                    glGetIntegerv(GL_PACK_ALIGNMENT, &prev_pack_alignment);
+                    glGetIntegerv(GL_PACK_ROW_LENGTH, &prev_pack_row_length);
+                    glPixelStorei(GL_PACK_ALIGNMENT, 1);
+                    glPixelStorei(GL_PACK_ROW_LENGTH, 0);
+                    glBindBuffer(GL_PIXEL_PACK_BUFFER, c.dst_buffer);
+                    glGetTextureSubImage(c.src_texture, c.mip_level, c.x, c.y, c.array_layer,
+                                         c.width, c.height, 1, c.pixel_format, c.pixel_type,
+                                         static_cast<GLsizei>(c.dst_size - c.dst_offset),
+                                         reinterpret_cast<void*>(c.dst_offset));
+                    glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
+                    glPixelStorei(GL_PACK_ALIGNMENT, prev_pack_alignment);
+                    glPixelStorei(GL_PACK_ROW_LENGTH, prev_pack_row_length);
+                },
+                [&](const CmdGenerateMipmaps& c) {
+                    glGenerateTextureMipmap(c.texture);
+                },
+                [&](const CmdBeginRendering& c) {
+                    const auto& info = renderings_[c.info_index];
+                    if (!info.debug_name.empty()) state.debug_scope.emplace(info.debug_name.c_str());
+                    if (c.default_framebuffer) {
+                        FrameBuffer::unbind();
+                    } else {
+                        std::array<const rhi::ImageView*, kMaxColorAttachments> color_views{};
+                        for (std::size_t i = 0; i < info.colors.size(); ++i) {
+                            color_views[i] = info.colors[i].view.get();
+                        }
+                        state.framebuffer.set_rendering_attachments(
+                            std::span<const rhi::ImageView* const>{ color_views.data(), info.colors.size() },
+                            info.depth ? info.depth->view.get() : nullptr);
+                        if (!state.framebuffer.complete()) throw std::runtime_error("Rendering framebuffer is incomplete");
+                        state.framebuffer.bind();
+                    }
+                    glViewport(0, 0, static_cast<GLsizei>(info.width), static_cast<GLsizei>(info.height));
+                    load_attachments(info, c.default_framebuffer);
+                },
+                [&](const CmdEndRendering& c) {
+                    discard_attachments(c.end.default_framebuffer, c.end.discard_color_mask,
+                                        c.end.color_count, c.end.discard_depth);
+                    if (!c.end.default_framebuffer) {
+                        FrameBuffer::unbind();
+                        state.framebuffer.set_rendering_attachments({}, nullptr);
+                    }
+                    glDisable(GL_SCISSOR_TEST);
+                    state.debug_scope.reset();
+                },
+                [&](const CmdBindGraphicsPipeline& c) {
+                    const auto& attrs = c.pipeline->desc().vertex_layout.attributes;
+                    if (!attributes_equal(vao_cache.attributes, attrs)) {
+                        const GLuint vao = vao_cache.vao->id();
+                        for (const auto loc : vao_cache.enabled_locations) {
+                            glDisableVertexArrayAttrib(vao, loc);
+                        }
+                        vao_cache.enabled_locations.clear();
+                        for (const auto& attr : attrs) {
+                            const auto fmt = vertex_attribute_format(attr.format);
+                            glVertexArrayAttribFormat(vao, attr.location, fmt.components, fmt.type,
+                                                      fmt.normalized, attr.offset_bytes);
+                            glVertexArrayAttribBinding(vao, attr.location, attr.slot);
+                            glEnableVertexArrayAttrib(vao, attr.location);
+                            vao_cache.enabled_locations.push_back(attr.location);
+                        }
+                        vao_cache.attributes = attrs;
+                    }
+                    if (state.bound_pipeline != c.pipeline) {
+                        c.pipeline->state().apply();
+                        const GLuint prog = c.pipeline->program().id();
+                        if (state.bound_program != prog) {
+                            c.pipeline->program().use();
+                            state.bound_program = prog;
+                        }
+                        state.bound_pipeline = c.pipeline;
+                    }
+                },
+                [&](const CmdBindComputePipeline& c) {
+                    const GLuint prog = c.pipeline->program().id();
+                    if (state.bound_program != prog) {
+                        c.pipeline->program().use();
+                        state.bound_program = prog;
+                    }
+                    state.bound_pipeline = nullptr;
+                },
+                [&](const CmdSetScissor& c) {
+                    glEnable(GL_SCISSOR_TEST);
+                    glScissor(c.x, c.y, static_cast<GLsizei>(c.width), static_cast<GLsizei>(c.height));
+                },
+                [&](const CmdBindUniformBuffer& c) {
+                    if (c.binding < kCachedUniformSlots) {
+                        auto& slot = state.bound_ubos[c.binding];
+                        if (slot.buffer == c.buffer && slot.offset == c.offset && slot.range == c.range) {
+                            return;
+                        }
+                        slot = { c.buffer, c.offset, c.range };
+                    }
+                    glBindBufferRange(GL_UNIFORM_BUFFER, static_cast<GLuint>(c.binding), c.buffer,
+                                      static_cast<GLintptr>(c.offset), static_cast<GLsizeiptr>(c.range));
+                },
+                [&](const CmdUpdateBuffer& c) {
+                    c.buffer->upload(std::span<const std::byte>{ update_bytes_.data() + c.src_offset, c.size },
+                                     c.dst_offset);
+                },
+                [&](const CmdBindSampledImage& c) {
+                    if (c.slot < kCachedTextureSlots) {
+                        auto& slot = state.bound_textures[c.slot];
+                        if (slot.texture == c.texture && slot.sampler == c.sampler) {
+                            return;
+                        }
+                        if (slot.texture != c.texture) {
+                            glBindTextureUnit(c.slot, c.texture);
+                            slot.texture = c.texture;
+                        }
+                        if (slot.sampler != c.sampler) {
+                            glBindSampler(c.slot, c.sampler);
+                            slot.sampler = c.sampler;
+                        }
+                        return;
+                    }
+                    glBindTextureUnit(c.slot, c.texture);
+                    glBindSampler(c.slot, c.sampler);
+                },
+                [&](const CmdBindStorageImage& c) {
+                    glBindImageTexture(c.slot, c.texture, 0, c.layered, 0, GL_READ_WRITE, c.internal_format);
+                },
+                [&](const CmdBindVertexBuffer& c) {
+                    if (c.slot < kCachedVertexSlots) {
+                        state.pending_vbs[c.slot] = { c.buffer, c.offset };
+                    } else {
+                        const std::size_t extra_idx = c.slot - kCachedVertexSlots;
+                        if (extra_idx >= state.extra_pending_vbs.size()) {
+                            state.extra_pending_vbs.resize(extra_idx + 1);
+                        }
+                        state.extra_pending_vbs[extra_idx] = { c.buffer, c.offset };
+                    }
+                },
+                [&](const CmdBindIndexBuffer& c) {
+                    state.pending_ibo = c.buffer;
+                },
+                [&](const CmdDraw& c) {
+                    state.ensure_vao_and_vertex_buffers();
+                    glDrawArrays(c.primitive, static_cast<GLint>(c.first_vertex), static_cast<GLsizei>(c.vertex_count));
+                },
+                [&](const CmdDrawIndexed& c) {
+                    state.ensure_vao_and_vertex_buffers();
+                    state.ensure_index_buffer();
+                    glDrawElementsBaseVertex(c.primitive, static_cast<GLsizei>(c.index_count), c.index_type,
+                                             reinterpret_cast<const void*>(c.index_offset), c.base_vertex);
+                },
+                [&](const CmdDispatch& c) {
+                    glDispatchCompute(c.groups_x, c.groups_y, c.groups_z);
+                },
+            }, command);
+        }
     } catch (...) {
         FrameBuffer::unbind();
         framebuffer.set_rendering_attachments({}, nullptr);
         Program::unuse();
         VertexArray::unbind();
-        commands_.clear();
+        clear_recorded_data();
         throw;
     }
     Program::unuse();
     VertexArray::unbind();
-    commands_.clear();
+    clear_recorded_data();
 }
 
 CommandBuffer& require_opengl_command_buffer(rhi::CommandBuffer& commands) {

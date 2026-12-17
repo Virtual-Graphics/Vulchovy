@@ -15,6 +15,10 @@
 namespace vulchovy::render {
 namespace {
 
+glm::vec3 srgb_to_linear(const glm::vec3& c) noexcept {
+    return glm::pow(glm::max(c, glm::vec3(0.0f)), glm::vec3(2.2f));
+}
+
 float halton(std::uint64_t index, std::uint32_t base) noexcept {
     float f = 1.0f;
     float r = 0.0f;
@@ -219,10 +223,12 @@ void Renderer::add_scene_passes(fg::FrameGraph& graph, fg::Blackboard& blackboar
         return;
     }
 
+    const bool has_3d_meshes       = !resolved->meshes.empty();
     const bool use_transient_depth = output_target.is_backbuffer || !output_target.depth;
-    const bool use_taa             = data.environment_.anti_aliasing_ == AntiAliasingMode::TAA;
+    const bool depth_can_sample    = use_transient_depth || output_target.depth_sampleable;
+    const bool use_taa             = has_3d_meshes && depth_can_sample && data.environment_.anti_aliasing_ == AntiAliasingMode::TAA;
     const bool use_fxaa            = data.environment_.anti_aliasing_ == AntiAliasingMode::FXAA;
-    const bool use_ao              = data.environment_.ao_enabled_;
+    const bool use_ao              = has_3d_meshes && depth_can_sample && data.environment_.ao_enabled_;
     const bool use_cas             = data.environment_.cas_enabled_ && data.environment_.cas_sharpness_ > 0.0f;
     if (use_taa != (last_aa_mode_ == AntiAliasingMode::TAA)) {
         reset_temporal_history();
@@ -230,7 +236,7 @@ void Renderer::add_scene_passes(fg::FrameGraph& graph, fg::Blackboard& blackboar
     if (use_ao != last_ao_enabled_) {
         gtao_pass_.reset_history();
     }
-    last_aa_mode_    = data.environment_.anti_aliasing_;
+    last_aa_mode_    = use_taa ? AntiAliasingMode::TAA : data.environment_.anti_aliasing_;
     last_ao_enabled_ = use_ao;
 
     const glm::mat4 unjittered_vp = data.camera_.projection_ * data.camera_.view_;
@@ -291,29 +297,47 @@ void Renderer::add_scene_passes(fg::FrameGraph& graph, fg::Blackboard& blackboar
         [](const Empty&, const fg::Resources&, RenderContext&) {});
 
     blackboard.set<MainTargetData>(MainTargetData{
-        .color  = hdr_color,
-        .depth  = scene_depth,
-        .width  = output_target.width,
-        .height = output_target.height,
+        .color            = hdr_color,
+        .depth            = scene_depth,
+        .width            = output_target.width,
+        .height           = output_target.height,
+        .depth_sampleable = depth_can_sample,
     });
-    shadow_pass_.add_to_graph(graph, blackboard, resolved);
-    ibl_baker_.add_to_graph(graph, blackboard, resolved);
-    gbuffer_pass_.add_to_graph(graph, blackboard, resolved);
-    if (use_ao) {
-        const auto& gbuffer = blackboard.get<GBufferData>();
-        const fg::ImageHandle ao_map = gtao_pass_.add_to_graph(
-            graph, gbuffer.depth, gbuffer.normal, gbuffer.velocity,
-            output_target.width, output_target.height,
-            jittered_proj, data.camera_.view_,
-            data.environment_.ao_radius_, data.environment_.ao_intensity_,
-            taa_frame_index_, use_taa, resolved->has_prev_view_proj);
-        if (ao_map) {
-            blackboard.set<AOData>(AOData{ .ao_map = ao_map });
+    if (has_3d_meshes) {
+        shadow_pass_.add_to_graph(graph, blackboard, resolved);
+        ibl_baker_.add_to_graph(graph, blackboard, resolved);
+        gbuffer_pass_.add_to_graph(graph, blackboard, resolved);
+        if (use_ao) {
+            const auto& gbuffer = blackboard.get<GBufferData>();
+            const fg::ImageHandle ao_map = gtao_pass_.add_to_graph(
+                graph, gbuffer.depth, gbuffer.normal, gbuffer.velocity,
+                output_target.width, output_target.height,
+                jittered_proj, data.camera_.view_,
+                data.environment_.ao_radius_, data.environment_.ao_intensity_,
+                taa_frame_index_, use_taa, resolved->has_prev_view_proj);
+            if (ao_map) {
+                blackboard.set<AOData>(AOData{ .ao_map = ao_map });
+            }
         }
+        deferred_lighting_pass_.add_to_graph(graph, blackboard, resolved);
+        skybox_pass_.add_to_graph(graph, blackboard, resolved);
+        transparent_pass_.add_to_graph(graph, blackboard, resolved);
+    } else {
+        // Pure 2D / empty scene fast path: skip Shadow, IBL, 6-MRT GBuffer, GTAO, and Deferred Lighting.
+        const glm::vec3 clear_linear = srgb_to_linear(glm::vec3(data.environment_.clear_color_));
+        graph.add_graphics_pass<Empty>("ClearScene",
+            [&](fg::GraphicsBuilder& builder, Empty&) {
+                builder.write_color(0, hdr_color, {
+                    .load  = rhi::LoadOp::Clear,
+                    .clear = { clear_linear.r, clear_linear.g, clear_linear.b, 1.0f },
+                });
+                if (scene_depth) {
+                    builder.write_depth(scene_depth, { .load = rhi::LoadOp::Clear, .clear = 1.0f });
+                }
+            },
+            [](const Empty&, const fg::Resources&, RenderContext&) {});
+        skybox_pass_.add_to_graph(graph, blackboard, resolved);
     }
-    deferred_lighting_pass_.add_to_graph(graph, blackboard, resolved);
-    skybox_pass_.add_to_graph(graph, blackboard, resolved);
-    transparent_pass_.add_to_graph(graph, blackboard, resolved);
     sprite_pass_.add_to_graph(graph, blackboard, resolved);
     blackboard.set<MainTargetData>(output_target);
 

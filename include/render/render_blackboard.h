@@ -17,9 +17,10 @@ namespace vulchovy::render {
 struct MainTargetData {
     fg::ImageHandle color;
     fg::ImageHandle depth;
-    std::uint32_t   width         = 0;
-    std::uint32_t   height        = 0;
-    bool            is_backbuffer = false;
+    std::uint32_t   width            = 0;
+    std::uint32_t   height           = 0;
+    bool            is_backbuffer    = false;
+    bool            depth_sampleable = true;
 };
 
 struct ShadowData {
@@ -63,6 +64,7 @@ inline MainTargetData import_render_attachments(
     if (attachments.depth) {
         out.depth = graph.import_image(std::string(name) + ".depth", attachments.depth->image_ptr(),
                                        rhi::ResourceUsage::Undefined, depth_final);
+        out.depth_sampleable = rhi::has_usage(attachments.depth->image().desc().usage, rhi::ImageUsage::Sampled);
     }
     return out;
 }

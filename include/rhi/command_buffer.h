@@ -30,6 +30,8 @@ public:
     CommandBuffer& operator=(const CommandBuffer&) = delete;
 
     virtual void begin() = 0;
+    // Resets a command buffer back to Initial state for reuse while retaining internal capacity.
+    virtual void reset() {}
     // Must be called outside begin_rendering()/end_rendering() (Vulkan synchronization2 requirement).
     virtual void pipeline_barrier(const BarrierBatch& barriers) = 0;
     // Must be called outside begin_rendering()/end_rendering().

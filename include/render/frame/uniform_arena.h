@@ -19,7 +19,7 @@ namespace vulchovy::render {
 // 块不会被重新分配，保证已录制的 buffer 引用始终有效。
 class UniformArena {
 public:
-    static constexpr std::size_t kChunkSize = 64 * 1024;
+    static constexpr std::size_t kChunkSize = 256 * 1024;
 
     explicit UniformArena(rhi::Device& device);
     UniformArena(UniformArena&&) noexcept;
